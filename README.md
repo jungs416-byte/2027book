@@ -73,3 +73,4 @@ node test/local-api-test.js            # 실제 Supabase에 붙어 읽기/검증
 
 - Apps Script v14 원본 백업: `downloads/2027독서캠프 수정작업중-14.json` (Code.gs / Supabase.gs / Index.html)
 - 이전 테스트 코드는 `legacy-test` 브랜치에 보존
+- 배포: GitHub `main` 브랜치에 푸시하면 Vercel(`js-park2/2027book`)이 자동으로 Production 배포합니다. (2026-12-12 Git 연동)
