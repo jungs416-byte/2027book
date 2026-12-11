@@ -1,2 +1,75 @@
-# 2027book
-2027독서캠프
+# 2027book — 밀알두레학교 2027 겨울 집중배움 수강신청
+
+기존 Google Apps Script 웹앱(`2027독서캠프 수정작업중` v14)을 **Vercel(프론트엔드 + Node 서버리스 함수) + Supabase(DB·Auth)** 구조로 옮긴 버전입니다.
+화면·기능(시간표, 선택수업 5개, `9서광 특별한 책읽기` 규칙과 노란 배지, 미리보기/인쇄, 교사용 학생 조회·출석부·엑셀)은 v14와 같고, 로그인만 **밀알두레학교 Google 계정(@miraldure.com)** 으로 바뀌었습니다.
+
+- 운영 주소: <https://2027book.vercel.app>
+- Vercel 프로젝트: `js-park2/2027book` (projectId `prj_nYlekoAC3TO0LJtKtCP5rBnIbrNw`)
+- Supabase: `2027book` 조직의 `miraldure-camp` (`gpuqtqdzdwqgdtsspvij`, 서울 리전)
+
+## 구조
+
+```
+index.html            수강신청 화면 (정적 파일, v14 UI 그대로 + 로그인 화면)
+api/camp.js           서버리스 API (Node, CommonJS)
+test/local-api-test.js  로컬 API 점검 스크립트
+package.json
+```
+
+### API (`POST /api/camp`)
+
+| action | 설명 |
+| --- | --- |
+| `me` | 로그인 사용자 정보 + 수업 목록 + 잔여석 + 내 신청 내역 |
+| `seats` | 잔여석만 새로고침 |
+| `save` | 신청 저장/최종 제출 (`offeringIds`, `isFinal`) |
+| `studentSchedules` | (교사) 학생 이름으로 최종 제출 시간표 조회 |
+| `attendance` | (교사) 날짜·교시별 반 목록과 학생 명단 |
+
+`GET /api/camp` 는 브라우저가 쓰는 공개 설정(Supabase URL, publishable key, 일정)만 돌려줍니다.
+
+### 보안
+
+- 브라우저는 **publishable(anon) 키**로 Supabase Auth(Google OAuth)에 로그인하고 access token만 갖습니다.
+- 모든 `/api/*` 요청은 서버에서 `auth/v1/user`로 토큰을 검증하고 **검증된 이메일**이 `@miraldure.com` 인지 확인합니다. 클라이언트가 이메일을 위조할 수 없습니다.
+- DB 접근은 서버에서만, `SUPABASE_SERVICE_ROLE_KEY`로 합니다(브라우저에 노출되지 않음).
+- 정원 초과 방지는 Supabase RPC `submit_camp_registration` 의 행 잠금(`FOR UPDATE`)이 담당합니다.
+
+## 환경변수 (Vercel → Settings → Environment Variables)
+
+| 이름 | 설명 |
+| --- | --- |
+| `SUPABASE_URL` | `https://gpuqtqdzdwqgdtsspvij.supabase.co` |
+| `SUPABASE_ANON_KEY` | Supabase publishable key (`sb_publishable_...`, 공개 값) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret key (`sb_secret_...`) — **절대 저장소에 커밋하지 말 것** |
+| `TEACHER_EMAILS` | (선택) 교사용 화면을 쓸 이메일 목록, 쉼표 구분. 기본 `jungsik.park@miraldure.com` |
+| `ALLOWED_EMAIL_DOMAINS` | (선택) 허용 도메인, 기본 `miraldure.com` |
+
+## Google 로그인 설정 (이미 구성됨)
+
+- Google Cloud 프로젝트 `miraldure-camp` → OAuth 동의화면: 앱 이름 `밀알두레 집중배움 수강신청`, 사용자 유형 **내부(Internal)**
+- OAuth 클라이언트(웹) 승인된 리디렉션 URI: `https://gpuqtqdzdwqgdtsspvij.supabase.co/auth/v1/callback`
+- Supabase → Authentication → Providers → Google: Client ID/Secret 입력 후 활성화
+- Supabase → Authentication → URL Configuration: Site URL = Vercel 배포 주소, Redirect URLs 에 `https://<배포주소>/**` 추가
+
+## 일정/규칙 바꾸기
+
+- 일정·고정 일정·선택수업 기간: `api/camp.js` 상단 `DAY_CONFIG`, `FIXED_SCHEDULE`, `ELECTIVE_PERIOD_EXCEPTIONS`
+- 화면의 고정 일정 표시·선택수업 목록: `index.html` 안 `FX`, `COURSES`
+- 수업 데이터 자체(`camp_classes`)는 기존처럼 Apps Script에서 `rebuildScheduleAndSyncSupabase()` 를 실행해 시트 → Supabase로 밀어 넣습니다.
+
+> 두 곳(서버 `DAY_CONFIG`, 화면 `FX`)을 함께 고쳐야 화면과 검증 규칙이 어긋나지 않습니다.
+
+## 로컬 점검
+
+```bash
+export SUPABASE_SERVICE_ROLE_KEY=...   # secret key
+node test/local-api-test.js            # 실제 Supabase에 붙어 읽기/검증 규칙 점검
+```
+
+`vercel dev` 로 띄우려면 Vercel CLI와 위 환경변수가 필요합니다.
+
+## 참고
+
+- Apps Script v14 원본 백업: `downloads/2027독서캠프 수정작업중-14.json` (Code.gs / Supabase.gs / Index.html)
+- 이전 테스트 코드는 `legacy-test` 브랜치에 보존

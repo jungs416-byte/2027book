@@ -1,0 +1,13 @@
+{
+  "name": "2027book",
+  "version": "1.0.0",
+  "private": true,
+  "description": "밀알두레학교 2027 겨울 집중배움(독서캠프) 수강신청 — Vercel + Supabase",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "test:api": "node test/local-api-test.js"
+  }
+}

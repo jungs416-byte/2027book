@@ -1,195 +1,1630 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>집중배움 수강신청</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b3a;background:#f4f7f6;--green:#116b51;--line:#d7e1dd;--yellow:#fff6c9}
-    *{box-sizing:border-box}body{margin:0}main{max-width:1060px;margin:auto;padding:24px 16px 52px}h1{margin:0 0 8px;font-size:clamp(1.55rem,4vw,2.2rem)}h2{font-size:1.15rem;margin:0 0 14px}p{line-height:1.55}.muted{color:#5c6b67}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 3px 15px #1d4b3c0d}.brand{color:var(--green);font-weight:750;letter-spacing:.04em}.banner{background:#e8f3ed;padding:14px 16px;border-radius:12px;margin:14px 0}.warn{background:#fff5d8;color:#644d05}.error{background:#ffe7e5;color:#801f17}.success{background:#e4f5e9;color:#175a2d}.hidden{display:none!important}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1 1 220px}label{display:block;font-weight:650;margin:8px 0 5px}input,select,button{font:inherit}input,select{width:100%;border:1px solid #bdcbc5;border-radius:9px;padding:11px;background:#fff;color:inherit}button{border:0;border-radius:9px;padding:11px 16px;background:var(--green);color:white;font-weight:700;cursor:pointer}button.secondary{background:#e7efeb;color:#234438}button:disabled{opacity:.55;cursor:wait}.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{display:inline-block;border-radius:99px;background:#edf3ef;padding:5px 10px;font-size:.9rem}.days{display:grid;gap:16px}.day{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fcfdfc}.day h3{margin:0 0 3px}.period-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px;margin-top:14px}.period{border:1px solid var(--line);border-radius:10px;padding:10px;background:white}.period.reading{background:var(--yellow)}.period small{display:block;color:#60706b;margin-top:5px}.seat{font-size:.84rem;color:#52645d;margin-top:5px}.summary{display:flex;gap:8px;flex-wrap:wrap}.summary b{color:var(--green)}.fixed{border-left:4px solid #74877d;padding:10px 12px;background:#f0f3f1;border-radius:4px;font-size:.94rem}.hint{font-size:.9rem;color:#5b6a65}.inline{display:flex;align-items:center;gap:8px}.inline input{width:auto}.foot{font-size:.84rem;color:#65716d;margin-top:20px}#notice{white-space:pre-wrap}
-    @media(max-width:560px){main{padding:18px 12px 36px}.card{padding:16px}.toolbar{align-items:flex-start}}
-  </style>
-</head>
-<body><main>
-  <div class="brand">집중배움 · 2027</div>
-  <h1>수강신청 시간표</h1>
-  <p class="muted">이름과 학교 이메일로 본인 확인 후 신청하거나 기존 시간표를 수정할 수 있습니다.</p>
-  <div id="notice" class="banner hidden" role="status"></div>
-  <section id="setup" class="card hidden"><h2>연결 설정이 필요합니다</h2><p>Supabase 프로젝트를 만든 뒤 <code>config.example.json</code>을 <code>config.json</code>으로 복사하고 Project URL과 publishable key를 입력하세요. 미리보기는 주소 끝에 <code>?demo=1</code>을 붙여 확인할 수 있습니다.</p></section>
-  <section id="login" class="card hidden"><h2>학교 이메일 로그인</h2><p class="hint">이메일로 전송되는 확인 링크를 열면 로그인됩니다. 링크를 사용할 수 없는 환경에서는 인증번호 메일을 선택해 주세요.</p>
-    <div class="row"><div class="field"><label for="studentName">이름</label><input id="studentName" autocomplete="name" maxlength="100" placeholder="이름"></div><div class="field"><label for="studentEmail">학교 이메일</label><input id="studentEmail" type="email" autocomplete="email" maxlength="254" placeholder="name@school.edu"></div></div>
-    <div class="row" style="margin-top:12px"><button id="sendLink">로그인 링크 보내기</button><button id="sendCode" class="secondary">인증번호 보내기</button></div>
-    <div id="otpBox" class="hidden"><label for="otp">이메일 인증번호</label><div class="row"><div class="field"><input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="이메일로 받은 6자리 번호"></div><button id="verifyOtp">확인</button></div></div>
-  </section>
-  <section id="app" class="hidden">
-    <div class="card toolbar"><div><strong id="who"></strong><div class="hint">저장된 신청을 불러왔습니다. 필요한 시간만 바꾸어 다시 저장하세요.</div></div><button id="signOut" class="secondary">로그아웃</button></div>
-    <div class="card"><h2>신청 현황</h2><div id="summary" class="summary"></div><p class="hint">각 교시에서 한 수업을 선택합니다. 영화는 두 교시를 사용하며, 성경읽기와 마네도 지정된 교실 좌석을 사용합니다.</p></div>
-    <div id="schedule" class="days"></div>
-    <div class="card"><div class="toolbar"><div><strong>저장 전 규칙 확인</strong><div class="hint">저장 시 좌석과 조건을 서버에서 다시 확인합니다.</div></div><button id="save">신청 저장</button></div><div id="validation" class="banner" style="margin-bottom:0">시간표를 불러오는 중입니다.</div></div>
-  </section>
-  <p class="foot">학교 이메일 확인은 Supabase 이메일 인증을 사용합니다. 제출한 시간표는 이 계정에서 다시 열어 수정할 수 있습니다.</p>
-</main>
-<script>
-(() => {
-  'use strict';
-  const DAYS = [
-    {date:'2027-01-25',label:'1월 25일 월요일',week:1,periods:4,elective:true},
-    {date:'2027-01-26',label:'1월 26일 화요일',week:1,periods:4,elective:true},
-    {date:'2027-01-27',label:'1월 27일 수요일',week:1,periods:4,elective:true},
-    {date:'2027-01-28',label:'1월 28일 목요일',week:1,periods:4,elective:true},
-    {date:'2027-01-29',label:'1월 29일 금요일',week:1,periods:4,elective:false},
-    {date:'2027-02-01',label:'2월 1일 월요일',week:2,periods:3,elective:true},
-    {date:'2027-02-02',label:'2월 2일 화요일',week:2,periods:4,elective:false},
-    {date:'2027-02-04',label:'2월 4일 목요일',week:2,periods:3,elective:false}
-  ];
-  const ROOMS = ['6 현주반','6 현승반','소영반','7 소민반','7 은혜반'];
-  const COURSES = [
-    ['book_love','책 진짜 좋아','고현승'],['debate','책과 디베이트','정진우'],['music','책과 음악','이지현'],
-    ['minibook','미니북 만들기','김병철'],['sentence','책 속 한 문장 꾸미기','변영애'],['science','과학은 어려워도 과학책은 재밌어','이승재']
-  ];
-  const DEMO = new URLSearchParams(location.search).get('demo') === '1';
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let client=null, session=null, profileName='', offerings=[], chosen=new Map(), electiveChoice=new Map(), seatMap=new Map(), demoStore={};
-  const show=(id,on=true)=>$(id).classList.toggle('hidden',!on);
-  function message(text,kind=''){ $('notice').textContent=text; $('notice').className='banner '+kind; show('notice',true); }
-  function dayMap(){return new Map(DAYS.map(d=>[d.date,d]));}
-  function slotKey(date,period){return `${date}|${period}`;}
-  function isReading(o){return o.kind==='reading';}
-  function startChoices(d,p){return offerings.filter(o=>o.date===d.date&&o.period===p);}
-  function buildDays(){
-    const host=$('schedule');host.innerHTML='';
-    for(const d of DAYS){
-      const section=document.createElement('article');section.className='day';
-      let html=`<h3>${esc(d.label)}</h3><div class="hint">${d.week}주차 · ${d.periods}개 신청 교시</div><div class="period-grid">`;
-      for(let p=1;p<=d.periods;p++){
-        const key=slotKey(d.date,p), selected=chosen.get(key)||'';
-        html+=`<div class="period" id="box-${d.date}-${p}"><label for="slot-${d.date}-${p}">${p}교시</label><select id="slot-${d.date}-${p}" data-date="${d.date}" data-period="${p}"><option value="">선택 안 함</option>`;
-        for(const o of startChoices(d,p)){
-          const label=o.kind==='reading'?`책읽기 · ${esc(o.room)}`:o.kind==='bible'?`성경읽기 · ${esc(o.room)}`:o.kind==='mane'?`마네 · ${esc(o.room)}`:o.kind==='movie'?'영화 (2교시)':'';
-          if(label) html+=`<option value="${o.id}" ${o.id===selected?'selected':''}>${label}</option>`;
-        }
-        html+='</select><div class="seat" data-seat-for="'+esc(key)+'"></div></div>';
-      }
-      if(d.elective) html+=`<div class="period"><label>선택수업</label><div class="hint">${d.date==='2027-02-01'?'4':'5'}교시</div><select class="elective" data-date="${d.date}"><option value="">과목 선택</option>${COURSES.map(c=>`<option value="${c[0]}" ${electiveChoice.get(d.date)===c[0]?'selected':''}>${esc(c[1])} (${esc(c[2])})</option>`).join('')}</select></div>`;
-      html+='</div>';
-      section.innerHTML=html;host.append(section);
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <title>집중배움 수강신청</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+    :root {
+        --ink: #16302a;
+        --mut: #62736d;
+        --line: #dde7e2;
+        --bg: #f2f6f4;
+        --g: #14705a;
+        --g2: #0d4a3b;
+        --reading: #e1f4e4;
+        --readingc: #2f9e54;
+        --bible: #fde6ee;
+        --biblec: #d9507a;
+        --mane: #e3eeff;
+        --manec: #3b78d8;
+        --movie: #fff3c4;
+        --moviec: #c99a06;
+        --elective: #ffecd6;
+        --electivec: #e08a1e
     }
-    const fixed=document.createElement('div');fixed.className='fixed';fixed.innerHTML='<strong>고정 일정:</strong> 2027년 2월 3일(수) · 수강 신청 없음 &nbsp; | &nbsp; 2027년 2월 5일(금) · 신청 범위에서 제외';host.append(fixed);
-    host.querySelectorAll('select[data-date]').forEach(el=>el.addEventListener('change',()=>{
-      const d=el.dataset.date,p=Number(el.dataset.period),o=offerings.find(x=>x.id===el.value);
-      if(o?.kind==='movie'){
-        const next=host.querySelector(`[data-date="${d}"][data-period="${p+1}"]`);
-        if(next){chosen.set(slotKey(d,p+1),'');next.value='';}
-      }
-      chosen.set(slotKey(d,p),el.value);renderSeatHints();updateValidation();
-    }));
-    host.querySelectorAll('.elective').forEach(el=>el.addEventListener('change',()=>{electiveChoice.set(el.dataset.date,el.value);updateValidation();}));
-    renderSeatHints();
-  }
-  function renderElectives(){}
-  function pickedRows(){return [...chosen.entries()].filter(([,id])=>id).map(([key,id])=>({key,id,offering:offerings.find(o=>o.id===id)})).filter(x=>x.offering);}
-  function validate(){
-    const rows=pickedRows(), read=rows.filter(x=>isReading(x.offering));
-    const readByDay=new Map(DAYS.map(d=>[d.date,0]));read.forEach(x=>readByDay.set(x.offering.date,(readByDay.get(x.offering.date)||0)+1));
-    const issues=[];
-    for(const d of DAYS)if((readByDay.get(d.date)||0)<1)issues.push(`${d.label}: 책읽기 1시간 이상 필요`);
-    if(read.length<14)issues.push(`책읽기 ${read.length}/14시간`);
-    if(read.filter(x=>x.offering.course_key==='soyoung').length>6)issues.push('소영반은 전체 6회까지 신청 가능');
-    const movies=rows.filter(x=>x.offering.kind==='movie');
-    if(movies.some((x,i)=>movies.some((y,j)=>i!==j&&x.offering.date===y.offering.date)))issues.push('영화는 하루 한 번까지');
-    if(movies.filter(x=>dayMap().get(x.offering.date)?.week===1).length>2)issues.push('첫째 주 영화는 2편까지');
-    if(movies.filter(x=>dayMap().get(x.offering.date)?.week===2).length>1)issues.push('둘째 주 영화는 1편까지');
-    const mane=rows.filter(x=>x.offering.kind==='mane');if(mane.length>4)issues.push('마네는 전체 4회까지');
-    const el=[...electiveChoice.values()].filter(Boolean);
-    if(el.length!==5)issues.push(`선택수업 ${el.length}/5개 선택`);
-    if(new Set(el).size!==el.length)issues.push('선택수업은 서로 다른 과목이어야 합니다');
-    const overlaps=[];
-    for(const r of rows){const o=r.offering;for(let n=0;n<(o.span_periods||1);n++)overlaps.push(`${o.date}|${o.period+n}`);}
-    if(new Set(overlaps).size!==overlaps.length)issues.push('같은 교시에 두 수업을 선택할 수 없습니다');
-    const full=rows.filter(x=>x.offering.capacity!==null&&x.offering.capacity!==undefined&&Number(seatMap.get(x.id)?.remaining??x.offering.capacity)<=0);
-    if(full.length)issues.push('정원이 마감된 수업이 포함되어 있습니다');
-    return {issues,read:read.length,movies:movies.length,mane:mane.length};
-  }
-  function updateValidation(){
-    const v=validate();$('summary').innerHTML=`<span class="pill">독서 <b>${v.read}/14시간</b></span><span class="pill">영화 <b>${v.movies}회</b></span><span class="pill">마네 <b>${v.mane}/4회</b></span><span class="pill">선택수업 <b>${[...electiveChoice.values()].filter(Boolean).length}/5개</b></span>`;
-    $('validation').className='banner '+(v.issues.length?'warn':'success');$('validation').textContent=v.issues.length?v.issues.join('\n'):'모든 신청 규칙을 충족했습니다. 저장할 수 있습니다.';
-    $('save').disabled=!!v.issues.length;
-  }
-  function renderSeatHints(){document.querySelectorAll('[data-seat-for]').forEach(el=>{const id=chosen.get(el.dataset.seatFor);const o=offerings.find(x=>x.id===id);if(!o||o.capacity==null){el.textContent='';return;}const s=seatMap.get(id);el.textContent=s?`남은 좌석 ${s.remaining}/${s.capacity}`:`정원 ${o.capacity}석`;});updateValidation();}
-  async function loadSchedule(){
-    if(DEMO){loadDemoSchedule();return;}
-    const [{data:off,error:oe},{data:mine,error:me},{data:seats,error:se}]=await Promise.all([
-      client.from('offerings').select('id,date,period,kind,course_key,room,capacity,span_periods').order('date').order('period'),
-      client.rpc('get_my_schedule'),client.rpc('get_remaining_seats')
-    ]);
-    if(oe||me||se)throw new Error(oe?.message||me?.message||se?.message||'시간표를 불러오지 못했습니다.');
-    offerings=(off||[]).map(x=>({...x,date:String(x.date).slice(0,10)}));
-    chosen.clear();electiveChoice.clear();
-    for(const row of mine||[]){if(row.kind==='elective')electiveChoice.set(row.date,row.course_key);else chosen.set(slotKey(row.date,row.period),row.id);}
-    seatMap=new Map((seats||[]).map(s=>[s.id,s]));
-    buildDays();renderElectives();updateValidation();
-  }
-  async function refreshSeats(){
-    if(DEMO||!client||!session)return;
-    const {data,error}=await client.rpc('get_remaining_seats');
-    if(error){console.warn('좌석 현황을 새로고침하지 못했습니다.',error.message);return;}
-    seatMap=new Map((data||[]).map(s=>[s.id,s]));renderSeatHints();
-  }
-  function makeDemoOfferings(){
-    const out=[];let i=1;const add=(date,period,kind,key,room=null,capacity=null,span=1)=>out.push({id:`demo-${i++}`,date,period,kind,course_key:key,room,capacity,span_periods:span});
-    for(const d of DAYS){for(let p=1;p<=d.periods;p++){for(let r=0;r<ROOMS.length;r++)add(d.date,p,'reading',r===2?'soyoung':`room_${r}`,ROOMS[r],[10,10,20,10,10][r]);if(p<=2){add(d.date,p,'bible','bible_yunju','9 윤주반',10);add(d.date,p,'bible','bible_gwang','9 광반',10);}if(p>=3)add(d.date,p,'mane','mane','마리오네뜨',14);if(p===1)add(d.date,p,'movie','movie_1_2',null,40,2);if(p===3&&d.week===1)add(d.date,p,'movie','movie_3_4',null,40,2);}}
-    for(const d of DAYS.filter(x=>x.elective))for(const c of COURSES)add(d.date,d.date==='2027-02-01'?4:5,'elective',c[0],null,null,1);
-    return out;
-  }
-  function loadDemoSchedule(){
-    offerings=makeDemoOfferings();seatMap=new Map(offerings.filter(o=>o.capacity!=null).map(o=>[o.id,{id:o.id,capacity:o.capacity,remaining:o.capacity}]));
-    const saved=JSON.parse(localStorage.getItem('focus-demo-schedule')||'{}');chosen=new Map(Object.entries(saved.chosen||{}));electiveChoice=new Map(Object.entries(saved.elective||{}));
-    buildDays();renderElectives();updateValidation();
-  }
-  async function sendAuth(mode){
-    const name=$('studentName').value.trim(),email=$('studentEmail').value.trim().toLowerCase();
-    if(!name||!email){message('이름과 학교 이메일을 입력해 주세요.','warn');return;}
-    profileName=name;
-    if(DEMO){session={user:{email}};onLogin();message('미리보기 모드입니다. 데이터는 이 브라우저에만 저장됩니다.','warn');return;}
-    const {error}=await client.auth.signInWithOtp({email,options:{emailRedirectTo:location.href,data:{full_name:name},shouldCreateUser:true}});
-    if(error){message(error.message,'error');return;}
-    if(mode==='otp')show('otpBox');message('이메일을 확인해 로그인 링크 또는 인증번호를 사용해 주세요.','success');
-  }
-  async function onLogin(){
-    show('login',false);show('setup',false);show('app',true);$('who').textContent=`${profileName||session?.user?.user_metadata?.full_name||''} · ${session?.user?.email||''}`;
-    try{
-      if(!DEMO){const {error}=await client.rpc('set_my_profile',{p_full_name:profileName||session.user.user_metadata?.full_name||''});if(error)throw error;}
-      await loadSchedule();
-    }catch(e){message(`시간표를 불러오지 못했습니다: ${e.message||e}`,'error');}
-  }
-  async function save(){
-    const v=validate();if(v.issues.length)return;
-    const btn=$('save');btn.disabled=true;btn.textContent='저장 중…';
-    try{
-      if(DEMO){localStorage.setItem('focus-demo-schedule',JSON.stringify({chosen:Object.fromEntries(chosen),elective:Object.fromEntries(electiveChoice)}));message('미리보기 신청을 저장했습니다.','success');}
-      else{
-        const ids=pickedRows().map(x=>x.id);for(const [date,key] of electiveChoice){const o=offerings.find(x=>x.date===date&&x.kind==='elective'&&x.course_key===key);if(o)ids.push(o.id);}
-        const {error}=await client.rpc('save_my_schedule',{p_offering_ids:ids});if(error)throw error;
-        message('신청을 저장했습니다. 다시 로그인해도 이 시간표를 불러올 수 있습니다.','success');await loadSchedule();
-      }
-    }catch(e){message(`저장하지 못했습니다: ${e.message||e}`,'error');if(!DEMO)await loadSchedule().catch(()=>{});}
-    finally{btn.textContent='신청 저장';updateValidation();}
-  }
-  async function signOut(){if(DEMO){session=null;show('app',false);show('login',true);return;}await client.auth.signOut();session=null;show('app',false);show('login',true);}
-  async function init(){
-    if(DEMO){show('login');message('미리보기 모드: 이메일 인증과 실제 좌석 공유는 연결되지 않습니다.','warn');return;}
-    let config={};try{config=await (await fetch('./config.json',{cache:'no-store'})).json();}catch{}
-    const publicKey=config.publishableKey||config.anonKey;
-    if(!config.url||!publicKey){show('setup');return;}
-    client=window.supabase.createClient(config.url,publicKey);
-    const {data:{session:s}}=await client.auth.getSession();session=s;
-    client.auth.onAuthStateChange((_event,next)=>{session=next;if(next)onLogin();});
-    if(session){profileName=session.user.user_metadata?.full_name||'';onLogin();}else show('login');
-    window.setInterval(()=>{if(session&&!DEMO)refreshSeats();},15000);
-  }
-  $('sendLink').addEventListener('click',()=>sendAuth('link'));$('sendCode').addEventListener('click',()=>sendAuth('otp'));
-  $('verifyOtp').addEventListener('click',async()=>{const {data,error}=await client.auth.verifyOtp({email:$('studentEmail').value.trim().toLowerCase(),token:$('otp').value.trim(),type:'email'});if(error)message(error.message,'error');else{session=data.session;onLogin();}});
-  $('save').addEventListener('click',save);$('signOut').addEventListener('click',signOut);init();
-})();
-</script></body></html>
+
+    * {
+        box-sizing:border-box
+    }
+
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Pretendard, system-ui, -apple-system, "Malgun Gothic", sans-serif;
+        padding-bottom: 150px;
+        -webkit-text-size-adjust: 100%
+    }
+
+    button {
+        font: inherit;
+        cursor: pointer;
+        border:0
+    }
+
+    input, select {
+        font:inherit
+    }
+
+    .hide {
+        display: none !important
+    }
+
+    header {
+        background: linear-gradient(120deg, #0d4a3b, #1c7a60 60%, #6b9a70);
+        color: #fff;
+        padding: 18px 16px 54px
+    }
+
+    .hw {
+        max-width: 860px;
+        margin: auto;
+        display: flex;
+        align-items: center;
+        gap:14px
+    }
+
+    .logo {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: #fff;
+        padding: 6px;
+        object-fit: contain
+    }
+
+    .hw h1 {
+        margin: 0;
+        font-size: 1.3rem;
+        letter-spacing:-.03em
+    }
+
+    .hw p {
+        margin: 2px 0 0;
+        font-size: .82rem;
+        opacity:.85
+    }
+
+    .me {
+        margin-left: auto;
+        text-align: right;
+        font-size:.82rem
+    }
+
+    .me b {
+        display: block;
+        font-size: .95rem
+    }
+
+    .me .btns {
+        display: flex;
+        gap: 4px;
+        justify-content: flex-end;
+        margin-top: 4px
+    }
+
+    .me button {
+        background: #ffffff26;
+        color: #fff;
+        border-radius: 99px;
+        padding: 4px 11px;
+        font-size: .78rem
+    }
+
+    main {
+        max-width: 860px;
+        margin: -36px auto 0;
+        padding: 0 12px
+    }
+
+    .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 16px;
+        box-shadow: 0 6px 24px #173b2c12;
+        margin-bottom: 12px
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap:8px
+    }
+
+    .st {
+        padding: 8px 4px;
+        text-align:center
+    }
+
+    .st small {
+        color: var(--mut);
+        font-size:.74rem
+    }
+
+    .st b {
+        display: block;
+        font-size: 1.05rem;
+        margin: 2px 0 6px
+    }
+
+    .bar {
+        height: 6px;
+        border-radius: 9px;
+        background: #e9efec;
+        overflow:hidden
+    }
+
+    .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 9px;
+        transition: width .3s
+    }
+
+    .tabs {
+        display: flex;
+        gap: 7px;
+        overflow-x: auto;
+        padding: 2px 2px 10px;
+        scrollbar-width: none;
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--bg);
+        margin: 0 -4px;
+        padding-left: 4px
+    }
+
+    .tab {
+        flex: 0 0 auto;
+        min-width: 58px;
+        padding: 8px 6px;
+        border-radius: 14px;
+        background: #fff;
+        border: 1.5px solid var(--line);
+        color: var(--ink);
+        text-align: center;
+        position: relative
+    }
+
+    .tab small {
+        display: block;
+        font-size: .7rem;
+        color:var(--mut)
+    }
+
+    .tab b {
+        font-size:.95rem
+    }
+
+    .tab.act {
+        background: var(--g);
+        border-color: var(--g);
+        color:#fff
+    }
+
+    .tab.act small {
+        color: #d6eadf
+    }
+
+    .tab.done:after {
+        content: "✓";
+        position: absolute;
+        top: -5px;
+        right: -4px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #2f9e54;
+        color: #fff;
+        font-size: .7rem;
+        line-height: 18px
+    }
+
+    .dt {
+        margin: 2px 2px 10px;
+        font-weight: 700;
+        font-size:1.05rem
+    }
+
+    .dt span {
+        font-weight: 500;
+        font-size: .85rem;
+        color: var(--mut);
+        margin-left: 6px
+    }
+
+    .row {
+        display: flex;
+        gap: 10px;
+        margin-bottom:10px
+    }
+
+    .pn {
+        flex: 0 0 34px;
+        height: 34px;
+        border-radius: 11px;
+        background: var(--g2);
+        color: #fff;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        margin-top:2px
+    }
+
+    .rb {
+        flex: 1;
+        min-width: 0
+    }
+
+    .fx .pn, .cov .pn {
+        background:#9aa9a2
+    }
+
+    .fxl {
+        background: #e9eeeb;
+        border-radius: 12px;
+        padding: 11px 13px;
+        font-weight: 600;
+        color:#3a4a43
+    }
+
+    .cov .fxl {
+        background: var(--movie);
+        color: #6b5400
+    }
+
+    .opts {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 8px
+    }
+
+    .opt {
+        text-align: left;
+        background: #fff;
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        padding: 9px 11px;
+        color: var(--ink);
+        transition: .12s;
+        position:relative
+    }
+
+    .opt:active {
+        transform: scale(.97)
+    }
+
+    .opt .kt {
+        display: inline-block;
+        font-size: .68rem;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 99px;
+        margin-bottom:3px
+    }
+
+    .opt b {
+        display: block;
+        font-size: .93rem;
+        line-height:1.3
+    }
+
+    .opt small {
+        color: var(--mut);
+        font-size: .76rem
+    }
+
+    .opt:disabled {
+        opacity: .45;
+        cursor:not-allowed
+    }
+
+    .opt.on:after {
+        content: "✓";
+        position: absolute;
+        right: 9px;
+        top: 7px;
+        font-weight: 800
+    }
+
+    .k-reading .kt {
+        background: var(--reading);
+        color:#1f7a3d
+    }
+
+    .k-reading.on {
+        background: var(--reading);
+        border-color: var(--readingc)
+    }
+
+    .k-bible .kt {
+        background: var(--bible);
+        color:#b13760
+    }
+
+    .k-bible.on {
+        background: var(--bible);
+        border-color: var(--biblec)
+    }
+
+    .k-special .kt {
+        background: #fef08a;
+        color:#854d0e
+    }
+
+    .k-special.on {
+        background: #fef9c3;
+        border-color: #eab308
+    }
+
+    .k-mane .kt {
+        background: var(--mane);
+        color:#2c5fb0
+    }
+
+    .k-mane.on {
+        background: var(--mane);
+        border-color: var(--manec)
+    }
+
+    .k-movie .kt {
+        background: var(--movie);
+        color:#8a6a00
+    }
+
+    .k-movie.on {
+        background: var(--movie);
+        border-color: var(--moviec)
+    }
+
+    .k-elective .kt {
+        background: var(--elective);
+        color:#a85e0b
+    }
+
+    .k-elective.on {
+        background: var(--elective);
+        border-color: var(--electivec)
+    }
+
+    .nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top:6px
+    }
+
+    .btn {
+        padding: 11px 16px;
+        border-radius: 12px;
+        font-weight: 700;
+        background: #e6efeb;
+        color:#21433a
+    }
+
+    .btn.p {
+        background: var(--g);
+        color:#fff
+    }
+
+    .btn:disabled {
+        opacity: .5
+    }
+
+    .dock {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #fffffff2;
+        backdrop-filter: blur(8px);
+        border-top: 1px solid var(--line);
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+        z-index: 8
+    }
+
+    .dw {
+        max-width: 860px;
+        margin:auto
+    }
+
+    .msg {
+        font-size: .85rem;
+        margin-bottom: 8px;
+        color: var(--mut);
+        display: flex;
+        gap: 6px;
+        align-items:center
+    }
+
+    .msg.ok {
+        color: #1d7a43;
+        font-weight:700
+    }
+
+    .msg.bad {
+        color:#a8561a
+    }
+
+    .dirty {
+        color: #c0392b;
+        font-weight: 700
+    }
+
+    .dbt {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.4fr;
+        gap:8px
+    }
+
+    .dbt .btn {
+        padding: 12px 6px
+    }
+
+    #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 130px;
+        transform: translateX(-50%);
+        max-width: 92vw;
+        padding: 11px 16px;
+        border-radius: 12px;
+        color: #fff;
+        font-size: .9rem;
+        z-index: 30;
+        box-shadow: 0 8px 24px #0003;
+        background:#1d7a43
+    }
+
+    #toast.err {
+        background: #b3382c
+    }
+
+    .center {
+        max-width: 480px;
+        margin: 60px auto;
+        text-align:center
+    }
+
+    .spin {
+        width: 34px;
+        height: 34px;
+        border: 4px solid #d7e5de;
+        border-top-color: var(--g);
+        border-radius: 50%;
+        margin: 0 auto 14px;
+        animation:s 1s linear infinite
+    }
+
+    @keyframes s {
+        to {
+            transform: rotate(1turn)
+        }
+    }
+
+    .fin {
+        background: #e4f5e9;
+        color: #175a2d;
+        border-radius: 12px;
+        padding: 10px 13px;
+        font-weight: 600;
+        margin-bottom: 10px;
+        font-size: .9rem
+    }
+
+    .adm label {
+        display: block;
+        font-weight: 700;
+        font-size: .85rem;
+        margin:10px 0 5px
+    }
+
+    .adm input, .adm select {
+        width: 100%;
+        padding: 11px;
+        border: 1.5px solid var(--line);
+        border-radius:11px
+    }
+
+    .adm .g {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px
+    }
+
+    .adm .ck2 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        margin-top: 6px;
+        font-size: .9rem;
+        font-weight:600
+    }
+
+    .adm .ck2 input {
+        width:auto
+    }
+
+    .adm .ck2 span {
+        margin-left: auto;
+        color: var(--mut);
+        font-weight: 500
+    }
+
+    .mi {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-top: 8px;
+        font-size: .88rem
+    }
+
+    #modal {
+        position: fixed;
+        inset: 0;
+        background: #0b1f18cc;
+        z-index: 40;
+        display: grid;
+        place-items: center;
+        padding:12px
+    }
+
+    .box {
+        background: #f6f8f5;
+        border-radius: 20px;
+        width: min(1100px, 100%);
+        max-height: 92vh;
+        overflow: auto
+    }
+
+    .mh {
+        position: sticky;
+        top: 0;
+        background: #fff;
+        padding: 12px 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        border-bottom:1px solid var(--line)
+    }
+
+    .mh h2 {
+        margin: 0;
+        font-size:1.05rem
+    }
+
+    .mc {
+        padding: 14px
+    }
+
+    .wk {
+        margin-bottom:16px
+    }
+
+    .wk h3 {
+        margin: 0 0 6px;
+        font-size:.95rem
+    }
+
+    .tw {
+        overflow: auto;
+        border: 1px solid #46544d;
+        border-radius: 6px;
+        background: #fff
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 620px;
+        table-layout:fixed
+    }
+
+    th, td {
+        border: 1px solid #5a665f;
+        text-align: center;
+        padding: 6px 3px;
+        font-size: .84rem;
+        line-height: 1.3;
+        height:52px
+    }
+
+    th {
+        background: #dde3df;
+        height:auto
+    }
+
+    th.pn2 {
+        width: 54px
+    }
+
+    td.k-reading {
+        background:#63bd72
+    }
+
+    td.k-bible {
+        background:#f19ab4
+    }
+
+    td.k-special {
+        background:#facc15;
+        color:#1c1917
+    }
+
+    td.k-mane {
+        background:#72aaf2
+    }
+
+    td.k-movie {
+        background:#ffe884
+    }
+
+    td.k-elective {
+        background:#f4ae55
+    }
+
+    td.fx {
+        background: #fff;
+        font-weight: 600;
+        color:#34423b
+    }
+
+    td.nx {
+        color: #aab2ad
+    }
+
+    .cl {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin: 10px 0;
+        background: #fff;
+        overflow:hidden
+    }
+
+    .cl h3 {
+        margin: 0;
+        padding: 10px 13px;
+        background: #eaf2ed;
+        display: flex;
+        justify-content: space-between;
+        font-size:.95rem
+    }
+
+    .cl ol {
+        margin: 0;
+        padding:8px 38px
+    }
+
+    .cl li {
+        padding:4px 0
+    }
+
+    .ck {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border: 1px solid #555;
+        border-radius: 3px;
+        vertical-align: middle;
+        margin-left: 8px
+    }
+
+    td.fx.f-gold, .fxl.f-gold {
+        background: #f2c230;
+        color:#3d2c00
+    }
+
+    td.fx.f-dure, .fxl.f-dure {
+        background: #1f3a7a;
+        color:#fff
+    }
+
+    td.fx.f-expo, .fxl.f-expo {
+        background: #b6e27c;
+        color:#24400a
+    }
+
+    td.fx.f-worship, .fxl.f-worship {
+        background: #f19393;
+        color: #4a0f0f
+    }
+
+    .lg {
+        width: 72px;
+        height: 72px;
+        border-radius: 20px;
+        background: #fff;
+        padding: 8px;
+        object-fit: contain;
+        box-shadow: 0 4px 16px #173b2c14
+    }
+
+    .lt {
+        margin: 14px 0 2px;
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: -.02em
+    }
+
+    .lsub {
+        margin: 0;
+        font-size: .9rem;
+        color: var(--mut)
+    }
+
+    .gbtn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        padding: 13px 14px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1.5px solid #d9e0dc;
+        font-weight: 700;
+        color: #1f2937;
+        margin-top: 20px;
+        box-shadow: 0 2px 8px #173b2c0f
+    }
+
+    .gbtn:active {
+        transform: scale(.99)
+    }
+
+    .lhint {
+        font-size: .82rem;
+        color: var(--mut);
+        margin: 12px 0 0;
+        line-height: 1.5
+    }
+
+    .lerr {
+        background: #fdeaea;
+        color: #a3291f;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: .88rem;
+        margin-top: 14px;
+        line-height: 1.5;
+        text-align: left
+    }
+
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact
+    }
+
+    @media print {
+        body > *:not(#modal) {
+            display:none !important
+        }
+
+        #modal {
+            position: static;
+            background: #fff;
+            display: block !important;
+            padding:0
+        }
+
+        .box {
+            max-height: none;
+            overflow: visible;
+            width:100%
+        }
+
+        .noprint {
+            display: none !important
+        }
+    }
+
+    @media (max-width: 480px) {
+        .stats {
+            gap:4px
+        }
+
+        .hw h1 {
+            font-size:1.1rem
+        }
+
+        .opts {
+            grid-template-columns: 1fr 1fr
+        }
+    }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="hw">
+            <img class="logo" alt="" src="https://data.dimode.co.kr/UserData/miraldure/files/17/171/c3ViMDEwNF9pbWcwMS5wbmdkaW1vZGVfOTAzMjIxN19lbmMc.png">
+            <div>
+                <h1>집중배움 수강신청</h1>
+                <p>밀알두레학교 · 2027 겨울</p>
+            </div>
+            <div class="me hide" id="me">
+                <b id="meName"></b>
+                <div class="btns">
+                    <button id="admBtn" class="hide">교사용</button>
+                    <button id="outBtn">로그아웃</button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <main>
+        <div id="boot" class="card center">
+            <div class="spin"></div>
+            <div id="bootMsg">학교 계정 확인 중…</div>
+            <button id="retry" class="btn p hide" style="margin-top:14px">다시 시도</button>
+        </div>
+        <div id="login" class="card center hide">
+            <img class="lg" alt="" src="https://data.dimode.co.kr/UserData/miraldure/files/17/171/c3ViMDEwNF9pbWcwMS5wbmdkaW1vZGVfOTAzMjIxN19lbmMc.png">
+            <div class="lt">집중배움 수강신청</div>
+            <p class="lsub">밀알두레학교 · 2027 겨울 독서캠프</p>
+            <button id="gbtn" class="gbtn">
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                학교 Google 계정으로 로그인
+            </button>
+            <p class="lhint">@miraldure.com 계정으로만 신청할 수 있습니다.<br>로그인 후에도 다시 열어 수정할 수 있습니다.</p>
+            <p id="loginErr" class="lerr hide"></p>
+        </div>
+        <div id="app" class="hide">
+            <div class="card stats" id="stats"></div>
+            <div class="tabs" id="tabs"></div>
+            <div class="card">
+                <div id="fin" class="fin hide">✅ 최종 제출이 완료되었어요. 수정 후 다시 제출할 수도 있어요.</div>
+                <div class="dt" id="dt"></div>
+                <div id="day"></div>
+                <div class="nav">
+                    <button class="btn" id="prev">← 이전 날</button>
+                    <button class="btn p" id="next">다음 날 →</button>
+                </div>
+            </div>
+        </div>
+        <div id="admin" class="hide">
+            <div class="card adm">
+                <h2 style="margin:0 0 4px">교사용</h2>
+                <label>학생 시간표 조회 (최종 제출분)</label>
+                <div class="g" style="grid-template-columns:1fr auto">
+                    <input id="aName" placeholder="학생 이름">
+                    <button class="btn p" id="aFind">조회</button>
+                </div>
+                <div id="aRes"></div>
+                <label>교시별 출석부</label>
+                <div class="g">
+                    <select id="aDate"></select>
+                    <select id="aPer"></select>
+                </div>
+                <button class="btn p" id="aAtt" style="width:100%;margin-top:10px">① 반 목록 불러오기</button>
+                <div id="aCls"></div>
+                <button class="btn" id="aBack" style="width:100%;margin-top:10px">← 내 신청으로 돌아가기</button>
+            </div>
+        </div>
+    </main>
+    <div class="dock hide" id="dock">
+        <div class="dw">
+            <div class="msg" id="msg"></div>
+            <div class="dbt">
+                <button class="btn" id="pv">미리보기</button>
+                <button class="btn" id="sv">임시 저장</button>
+                <button class="btn p" id="fn">최종 제출</button>
+            </div>
+        </div>
+    </div>
+    <div id="modal" class="hide">
+        <div class="box">
+            <div class="mh">
+                <h2 id="mt"></h2>
+                <div class="noprint">
+                    <button class="btn" id="mp">인쇄</button>
+                    <button class="btn p" id="mx">닫기</button>
+                </div>
+            </div>
+            <div class="mc" id="mc"></div>
+        </div>
+    </div>
+    <div id="warnModal" class="hide" style="position:fixed;inset:0;background:rgba(15,35,25,.48);z-index:120;display:flex;align-items:center;justify-content:center;padding:20px">
+        <div style="background:#fff;border-radius:16px;max-width:340px;width:100%;padding:22px 20px 18px;box-shadow:0 18px 44px rgba(0,0,0,.24);text-align:center">
+            <div style="font-size:1.7rem;margin-bottom:6px">⚠️</div>
+            <div style="font-weight:700;font-size:1rem;margin-bottom:8px;color:#111827">신청 횟수 제한 안내</div>
+            <div id="warnMsg" style="font-size:.92rem;color:#374151;line-height:1.45;margin-bottom:18px"></div>
+            <button class="btn p" id="warnOk" style="width:100%">확인</button>
+        </div>
+    </div>
+    <div id="toast" class="hide"></div>
+    <script>
+    (() => {
+        'use strict';
+        const $ = i => document.getElementById(i),
+            esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[c]));
+        const KN = {
+            reading: '책읽기',
+            bible: '성경읽기',
+            mane: '마네',
+            movie: '영화',
+            elective: '선택수업'
+        };
+        const COURSES = [['sentence', '책 속 한 문장 꾸미기', '변영애'], ['bookcover', '자신만의 북커버', '이은종'], ['acting', '연기낭독', '고현승'], ['yunju_tbd', '미정', '이윤주'], ['seungjae_tbd', '미정', '이승재']];
+        const FX = [['2027-01-25', 1, 1, '시작예배'], ['2027-01-25', 2, 2, 'OT (전체모임)'], ['2027-01-25', 3, 3, '두레별 모임'], ['2027-01-25', 4, 4, '책읽기'], ['2027-01-26', 6, 6, '방학과제 예선'], ['2027-01-27', 1, 4, '책방 나들이'], ['2027-01-27', 6, 6, '방학과제 본선'], ['2027-01-28', 4, 4, '두레별 모임 2'], ['2027-01-28', 5, 6, '만국박람회'], ['2027-01-29', 5, 6, '소명 발표'], ['2027-02-01', 5, 5, '두레별 모임 3'], ['2027-02-02', 6, 6, '두레별 모임 4'], ['2027-02-03', 1, 4, '통합 · 미니 올림픽'], ['2027-02-03', 5, 6, '하교'], ['2027-02-04', 4, 4, '두레별 모임 5'], ['2027-02-04', 5, 6, '독서 골든벨'], ['2027-02-05', 1, 2, '돋움 예배'], ['2027-02-05', 3, 4, '반별 정리']];
+        let sb = null,
+            authUser = null,
+            user,
+            email,
+            offers = [],
+            days = [],
+            seats = new Map(),
+            chosen = new Map(),
+            elec = new Map(),
+            final = false,
+            cur = 0,
+            busy = false,
+            dirty = false,
+            adminOn = false,
+            matches = [];
+
+        /* ---------- 서버 API ---------- */
+        async function api(action, payload) {
+            const {
+                data
+            } = await sb.auth.getSession();
+            const session = data && data.session;
+            if (!session)
+                throw Object.assign(new Error('로그인이 필요합니다. 학교 Google 계정으로 로그인해 주세요.'), {
+                    code: 'NO_TOKEN'
+                });
+            const r = await fetch('/api/camp', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: 'Bearer ' + session.access_token
+                },
+                body: JSON.stringify(Object.assign({
+                    action
+                }, payload || {}))
+            });
+            let j = {};
+            try {
+                j = await r.json();
+            } catch (e) {}
+            if (!r.ok || !j.ok)
+                throw Object.assign(new Error(j.error || '요청을 처리하지 못했습니다.'), {
+                    code: j.code,
+                    status: r.status
+                });
+            return j.data;
+        }
+
+        const slot = (d, p) => d + '|' + p,
+            fixedAt = (d, p) => {
+                const f = FX.find(x => x[0] === d && p >= x[1] && p <= x[2]);
+                return f && {
+                        start: f[1],
+                        end: f[2],
+                        label: f[3]
+                    }
+            };
+        const fxc = l => /골든벨/.test(l) ? ' f-gold' : /두레/.test(l) ? ' f-dure' : /박람회/.test(l) ? ' f-expo' : /돋움/.test(l) ? ' f-worship' : '';
+        const epOf = d => d === '2027-02-01' ? 4 : 5,
+            md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
+            byId = id => offers.find(o => o.id === id);
+        const allowed = o => {
+            if (FX.some(x => x[0] === o.date && o.period <= x[2] && o.period + (o.span_periods || 1) - 1 >= x[1]))
+                return false;
+            if (o.date === '2027-01-25' && (o.period < 4 || (o.period === 4 && !['reading', 'bible'].includes(o.kind))))
+                return false;
+            const d = days.find(x => x.date === o.date);
+            return !(d && o.kind !== 'elective' && o.period > d.periods)
+        };
+        function ids() {
+            const out = [...chosen.values()].filter(Boolean);
+            elec.forEach((k, date) => {
+                const o = offers.find(x => x.date === date && x.kind === 'elective' && x.course_key === k);
+                if (o)
+                    out.push(o.id)
+            });
+            return out
+        }
+        function coveredBy(d, p) {
+            for (const id of chosen.values()) {
+                const o = byId(id);
+                if (o && o.date === d && o.period < p && p < o.period + (o.span_periods || 1))
+                    return o
+            }
+            return null
+        }
+        function toast(t, err) {
+            const e = $('toast');
+            e.textContent = t;
+            e.className = err ? 'err' : '';
+            clearTimeout(toast.t);
+            toast.t = setTimeout(() => e.classList.add('hide'), 3800)
+        }
+        function showWarn(t) {
+            $('warnMsg').textContent = t;
+            $('warnModal').classList.remove('hide')
+        }
+        $('warnOk').addEventListener('click', () => $('warnModal').classList.add('hide'));
+        $('warnModal').addEventListener('click', e => {
+            if (e.target === $('warnModal'))
+                $('warnModal').classList.add('hide')
+        });
+        function limitMsg(key, o) {
+            const ex = [...chosen.entries()].filter(([k]) => k !== key).map(([, i]) => byId(i)).filter(Boolean);
+            if (o.kind === 'mane') {
+                if (ex.some(x => x.kind === 'mane' && x.date === o.date))
+                    return '마네는 하루에 1회만 신청할 수 있어요.';
+                if (ex.filter(x => x.kind === 'mane').length >= 4)
+                    return '마네는 2주 동안 4회까지예요.'
+            }
+            if (o.kind === 'movie') {
+                if (ex.some(x => x.kind === 'movie' && x.date === o.date))
+                    return '영화는 하루에 1회만 신청할 수 있어요.';
+                const w = o.date < '2027-02-01' ? 1 : 2;
+                if (ex.filter(x => x.kind === 'movie' && (x.date < '2027-02-01' ? 1 : 2) === w).length >= 2)
+                    return '영화는 한 주에 2회까지예요.'
+            }
+            if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 6)
+                return '소영반은 2주 동안 6회까지예요.';
+            if (o.course_key === 'bible_gwang') {
+                if (ex.some(x => x.course_key === 'bible_gwang' && x.date === o.date))
+                    return '특별한 책읽기는 하루에 1번만 신청할 수 있습니다.';
+                if (ex.filter(x => x.course_key === 'bible_gwang').length >= 4)
+                    return '9서광 특별한 책읽기는 최대 4회까지만 선택할 수 있습니다.';
+            }
+            return ''
+        }
+        function dayMissing(d) {
+            let n = 0;
+            for (let p = 1; p <= 6; p++) {
+                if (fixedAt(d.date, p) || (d.elective && p === epOf(d.date)) || p > d.periods || coveredBy(d.date, p))
+                    continue;
+                if (!chosen.get(slot(d.date, p)) && offers.some(o => o.date === d.date && o.period === p && o.kind !== 'elective' && allowed(o)))
+                    n++
+            }
+            if (d.elective && !elec.get(d.date))
+                n++;
+            if (d.date !== '2027-01-25' && d.date !== '2027-01-27' && ![...chosen.values()].some(i => {
+                const o = byId(i);
+                return o && o.date === d.date && (o.kind === 'reading' || o.course_key === 'bible_gwang')
+            }))
+                n++;
+            return n
+        }
+        function check() {
+            const rows = ids().map(byId).filter(Boolean),
+                rd = rows.filter(o => o.kind === 'reading' || o.course_key === 'bible_gwang'),
+                hrs = rd.length + 1,
+                mv = rows.filter(o => o.kind === 'movie'),
+                mn = rows.filter(o => o.kind === 'mane'),
+                el = rows.filter(o => o.kind === 'elective'),
+                elNeed = days.filter(d => d.elective).length || 5,
+                is = [];
+            if (hrs < 14)
+                is.push(`책읽기를 ${14 - hrs}시간 더 선택해 주세요. (${hrs}/14)`);
+            days.forEach(d => {
+                if (d.date !== '2027-01-25' && d.date !== '2027-01-27' && !rd.some(o => o.date === d.date))
+                    is.push(`${md(d.date)} 책읽기를 1시간 이상 선택해 주세요.`)
+            });
+            if (new Set(mn.map(o => o.date)).size < mn.length)
+                is.push('마네는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
+            if (mn.length > 4)
+                is.push('마네는 2주 동안 4회까지예요.');
+            if (el.length < elNeed)
+                is.push(`선택수업 ${elNeed - el.length}개를 더 골라 주세요. (${el.length}/${elNeed})`);
+            const miss = days.filter(d => dayMissing(d) > 0).length;
+            if (miss && !is.length)
+                is.push('비어 있는 교시가 있어요.');
+            if (rows.some(o => o.capacity != null && (seats.get(o.id)?.remaining ?? o.capacity) <= 0))
+                is.push('정원이 마감된 수업이 포함되어 있어요.');
+            return {
+                is,
+                hrs,
+                mv: mv.length,
+                mn: mn.length,
+                el: el.length
+            }
+        }
+        function stat(l, v, max, c) {
+            return `<div class="st"><small>${l}</small><b>${v}/${max}</b><div class="bar"><i style="width:${Math.min(100, v / max * 100)}%;background:${c}"></i></div></div>`
+        }
+        function render() {
+            const v = check();
+            $('meName').textContent = user.name;
+            const elNeed = days.filter(d => d.elective).length || 5;
+            $('stats').innerHTML = stat('독서(시간)', v.hrs, 14, 'var(--readingc)') + stat('선택수업', v.el, elNeed, 'var(--electivec)') + stat('마네', v.mn, 4, 'var(--manec)') + stat('영화', v.mv, 3, 'var(--moviec)');
+            $('tabs').innerHTML = days.map((d, i) => `<button class="tab${i === cur ? ' act' : ''}${dayMissing(d) === 0 ? ' done' : ''}" data-i="${i}"><small>${d.label.split(' ').pop().slice(0, 1)}</small><b>${md(d.date)}</b></button>`).join('');
+            const d = days[cur],
+                m = dayMissing(d);
+            $('dt').innerHTML = `${esc(d.label)}<span>${m ? `비어 있는 곳 ${m}개` : '✓ 이 날 신청 완료'}</span>`;
+            let h = '';
+            for (let p = 1; p <= 6; p++) {
+                const f = fixedAt(d.date, p);
+                if (f) {
+                    if (p > f.start) continue;
+                    const pLbl = f.end > f.start ? `${f.start}–${f.end}` : `${p}`;
+                    h += `<div class="row fx"><div class="pn">${pLbl}</div><div class="rb"><div class="fxl${fxc(f.label)}">${esc(f.label)}</div></div></div>`;
+                    continue
+                }
+                if (d.elective && p === epOf(d.date)) {
+                    const cur2 = elec.get(d.date) || '',
+                        used = new Map([...elec].filter(([k]) => k !== d.date).map(([k, x]) => [x, k]));
+                    h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${COURSES.map(([k, n, t]) => {const u = used.get(k);return `<button class="opt k-elective${cur2 === k ? ' on' : ''}" data-el="${k}"${u ? ' disabled' : ''}><span class="kt">선택수업</span><b>${esc(n)}</b><small>${esc(t)} 선생님${u ? ' · ' + md(u) + ' 선택' : ''}</small></button>`}).join('')}</div></div></div>`;
+                    continue
+                }
+                if (p > d.periods)
+                    continue;
+                const cv = coveredBy(d.date, p);
+                if (cv) {
+                    h += `<div class="row cov"><div class="pn">${p}</div><div class="rb"><div class="fxl">🎬 영화 이어서 (${cv.period}–${cv.period + cv.span_periods - 1}교시)</div></div></div>`;
+                    continue
+                }
+                const sel = chosen.get(slot(d.date, p)),
+                    os = offers.filter(o => o.date === d.date && o.period === p && o.kind !== 'elective' && allowed(o));
+                if (!os.length)
+                    continue;
+                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '특별한 책읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}" data-id="${esc(o.id)}"${full ? ' disabled' : ''}><span class="kt">${kt}</span><b>${esc(t)}</b><small>${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
+            }
+            $('day').innerHTML = h;
+            $('prev').disabled = cur === 0;
+            $('next').disabled = cur === days.length - 1;
+            $('fin').classList.toggle('hide', !final);
+            const ok = !v.is.length;
+            $('msg').className = 'msg ' + (dirty ? '' : ok ? 'ok' : 'bad');
+            $('msg').innerHTML = dirty ? '<span class="dirty">● 저장 안 된 변경이 있어요</span>' : ok ? '✓ 모든 조건을 채웠어요. 최종 제출할 수 있어요!' : esc(v.is[0]);
+            $('fn').disabled = $('sv').disabled = busy
+        }
+        $('day').addEventListener('click', e => {
+            const b = e.target.closest('.opt');
+            if (!b || b.disabled)
+                return;
+            const d = days[cur];
+            if (b.dataset.el) {
+                const k = b.dataset.el;
+                elec.get(d.date) === k ? elec.delete(d.date) : elec.set(d.date, k)
+            }
+            else {
+                const o = byId(b.dataset.id),
+                    key = slot(o.date, o.period);
+                if (chosen.get(key) === o.id)
+                    chosen.delete(key);
+                else {
+                    const m = limitMsg(key, o);
+                    if (m) {
+                        if (o.course_key === 'bible_gwang')
+                            showWarn(m);
+                        else
+                            toast(m, 1);
+                        return
+                    }
+                    if (o.kind === 'movie')
+                        chosen.delete(slot(o.date, o.period + 1));
+                    chosen.set(key, o.id)
+                }
+            }
+            dirty = true;
+            render()
+        });
+        $('tabs').addEventListener('click', e => {
+            const t = e.target.closest('.tab');
+            if (t) {
+                cur = +t.dataset.i;
+                render();
+                scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                })
+            }
+        });
+        $('prev').onclick = () => {
+            cur--;
+            render();
+            scrollTo({
+                top: 0
+            })
+        };
+        $('next').onclick = () => {
+            cur++;
+            render();
+            scrollTo({
+                top: 0
+            })
+        };
+        async function save(fin) {
+            if (busy)
+                return;
+            const v = check();
+            if (fin) {
+                if (v.is.length) {
+                    toast(v.is[0], 1);
+                    const i = days.findIndex(d => dayMissing(d) > 0);
+                    if (i >= 0) {
+                        cur = i;
+                        render()
+                    }
+                    return
+                }
+                if (!confirm('최종 제출할까요?\n제출 후에도 다시 열어 수정할 수 있어요.'))
+                    return
+            }
+            busy = true;
+            render();
+            try {
+                const r = await api('save', {
+                    offeringIds: ids(),
+                    isFinal: fin
+                });
+                final = !!r.isFinal;
+                dirty = false;
+                toast(r.message)
+            } catch (e) {
+                toast(e.message, 1)
+            } finally {
+                busy = false;
+                await refreshSeats()
+            }
+        }
+        async function refreshSeats() {
+            if (!user)
+                return;
+            try {
+                const r = await api('seats');
+                seats = new Map(Object.entries(r.seatInfo || {}))
+            } catch (e) {}
+            render()
+        }
+        function tt(idl, name, sub) {
+            const sel = new Map();
+            idl.forEach(i => {
+                const o = byId(i);
+                if (o)
+                    sel.set(slot(o.date, o.period), o)
+            });
+            const dd = x => days.find(d => d.date === x) || {
+                date: x,
+                label: {
+                    '2027-02-03': '2월 3일 수요일',
+                    '2027-02-05': '2월 5일 금요일'
+                }[x],
+                periods: 0
+            };
+            const wk = (t, list) => {
+                let h = `<div class="wk"><h3>${t}</h3><div class="tw"><table><thead><tr><th class="pn2">교시</th>${list.map(d => `<th>${esc(d.label.replace(/^\d+월\s*/, ''))}</th>`).join('')}</tr></thead><tbody>`;
+                const sk = new Set();
+                for (let p = 1; p <= 6; p++) {
+                    h += `<tr><th>${p}</th>`;
+                    list.forEach(d => {
+                        if (sk.has(slot(d.date, p)))
+                            return;
+                        const f = fixedAt(d.date, p);
+                        if (f) {
+                            const sp = f.end - f.start + 1;
+                            for (let n = 1; n < sp; n++)
+                                sk.add(slot(d.date, p + n));
+                            h += `<td class="fx${fxc(f.label)}" rowspan="${sp}">${esc(f.label)}</td>`;
+                            return
+                        }
+                        const o = sel.get(slot(d.date, p));
+                        if (!o) {
+                            h += '<td class="nx">—</td>';
+                            return
+                        }
+                        const sp = o.span_periods || 1;
+                        for (let n = 1; n < sp; n++)
+                            sk.add(slot(d.date, p + n));
+                        h += `<td class="k-${o.course_key === 'bible_gwang' ? 'special' : o.kind}" rowspan="${sp}"><b>${o.course_key === 'bible_gwang' ? '특별한 책읽기' : o.kind === 'elective' ? esc(o.course_label) : KN[o.kind]}</b>${o.course_key === 'bible_gwang' ? '<br>9서광' : o.kind === 'reading' || o.kind === 'bible' || o.kind === 'mane' ? '<br>' + esc(o.room) : o.kind === 'elective' ? '<br>' + esc(o.instructor) : ''}</td>`
+                    });
+                    h += '</tr>'
+                }
+                return h + '</tbody></table></div></div>'
+            };
+            return `<p style="margin:0 0 10px"><b>${esc(name)}</b> · ${esc(sub)}</p>` + wk('1주차', days.filter(d => d.week === 1)) + wk('2주차', ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'].map(dd))
+        }
+        function modal(t, h) {
+            $('mt').textContent = t;
+            $('mc').innerHTML = h;
+            $('modal').classList.remove('hide')
+        }
+        $('pv').onclick = () => modal('시간표 미리보기', tt(ids(), user.name, `독서 ${check().hrs}시간`));
+        $('mx').onclick = () => $('modal').classList.add('hide');
+        $('mp').onclick = () => print();
+        $('modal').addEventListener('click', e => {
+            if (e.target === $('modal'))
+                $('modal').classList.add('hide')
+        });
+        $('sv').onclick = () => save(false);
+        $('fn').onclick = () => save(true);
+        function toggleAdmin(on) {
+            adminOn = on;
+            $('admin').classList.toggle('hide', !on);
+            $('app').classList.toggle('hide', on);
+            $('dock').classList.toggle('hide', on)
+        }
+        $('admBtn').onclick = () => toggleAdmin(!adminOn);
+        $('aBack').onclick = () => toggleAdmin(false);
+        $('aDate').innerHTML = ['2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28', '2027-01-29', '2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'].map(d => `<option value="${d}">${md(d)}</option>`).join('');
+        $('aPer').innerHTML = [1, 2, 3, 4, 5, 6].map(p => `<option value="${p}">${p}교시</option>`).join('');
+        $('aFind').onclick = async () => {
+            const n = $('aName').value.trim();
+            if (!n)
+                return toast('학생 이름을 입력해 주세요.', 1);
+            $('aRes').textContent = '찾는 중…';
+            try {
+                const r = await api('studentSchedules', {
+                    name: n
+                });
+                matches = r.matches || [];
+                $('aRes').innerHTML = matches.length ? matches.map((m, i) => `<div class="mi"><span><b>${esc(m.name)}</b> · ${esc(m.submittedAt)}</span><button class="btn" data-m="${i}">보기</button></div>`).join('') : '<div class="mi">최종 제출된 시간표가 없어요.</div>'
+            } catch (e) {
+                $('aRes').textContent = e.message
+            }
+        };
+        $('aRes').addEventListener('click', e => {
+            const b = e.target.closest('[data-m]');
+            if (b) {
+                const m = matches[+b.dataset.m];
+                modal('학생 시간표', tt(m.offeringIds, m.name, m.email))
+            }
+        });
+        let att = null;
+        const clsLabel = c => c.kind === 'movie' ? `${c.courseLabel} (${c.startPeriod}–${c.startPeriod + c.spanPeriods - 1}교시)` : `${KN[c.kind] || ''} · ${c.room || c.courseLabel}`;
+        $('aDate').onchange = $('aPer').onchange = () => {
+            att = null;
+            $('aCls').innerHTML = ''
+        };
+        const picked = () => {
+            const l = [...document.querySelectorAll('.ac:checked')].map(x => att.classes[+x.value]);
+            if (!l.length)
+                toast('출석부를 뽑을 반을 선택해 주세요.', 1);
+            return l
+        };
+        $('aAtt').onclick = async () => {
+            try {
+                att = await api('attendance', {
+                    date: $('aDate').value,
+                    period: +$('aPer').value
+                });
+                if (!att.classes.length) {
+                    $('aCls').innerHTML = '<p style="color:#62736d">이 시간에는 고정 일정이거나 신청 수업이 없어요.</p>';
+                    return
+                }
+                $('aCls').innerHTML = '<label style="margin-top:14px">② 출석부를 뽑을 반 선택</label><label class="ck2"><input type="checkbox" id="aAll"> 전체 선택</label>' + att.classes.map((c, i) => `<label class="ck2"><input type="checkbox" class="ac" value="${i}"> ${esc(clsLabel(c))}<span>${c.students.length}명</span></label>`).join('') + '<label style="margin-top:14px">③ 내보내기</label><div class="g"><button class="btn" id="aPrint">인쇄</button><button class="btn p" id="aXls">엑셀 다운로드</button></div>'
+            } catch (e) {
+                toast(e.message, 1)
+            }
+        };
+        $('aCls').addEventListener('change', e => {
+            if (e.target.id === 'aAll')
+                document.querySelectorAll('.ac').forEach(x => x.checked = e.target.checked)
+        });
+        $('aCls').addEventListener('click', e => {
+            const id = e.target.id;
+            if (id === 'aPrint') {
+                const l = picked();
+                if (!l.length)
+                    return;
+                modal(`${att.dayLabel} ${att.period}교시 출석부`, l.map(c => `<div class="cl"><h3><span>${esc(clsLabel(c))}</span><span>${c.students.length}${c.capacity ? ' / ' + c.capacity : ''}명</span></h3>${c.students.length ? '<ol>' + c.students.map(s => `<li>${esc(s.name)}<span class="ck"></span></li>`).join('') + '</ol>' : '<p style="padding:0 13px;color:#62736d">신청 학생 없음</p>'}</div>`).join(''));
+                setTimeout(print, 150)
+            }
+            if (id === 'aXls') {
+                const l = picked();
+                if (l.length)
+                    xls(l)
+            }
+        });
+        function xls(list) {
+            const fn = `출석부_${md(att.date).replace('/', '-')}_${att.period}교시`,
+                rows = c => [[clsLabel(c) + ' 출석부'], [`${att.dayLabel} ${att.period}교시 · 정원 ${c.capacity || '-'} · 신청 ${c.students.length}명`], [], ['번호', '이름', '학교 이메일', '출석'], ...c.students.map((s, i) => [i + 1, s.name, s.email, ''])];
+            if (window.XLSX) {
+                const wb = XLSX.utils.book_new(),
+                    used = new Set();
+                list.forEach((c, i) => {
+                    let n = clsLabel(c).replace(/[\\\/?*\[\]:]/g, '').slice(0, 28) || '반' + (i + 1);
+                    if (used.has(n))
+                        n = n.slice(0, 25) + '_' + (i + 1);
+                    used.add(n);
+                    const ws = XLSX.utils.aoa_to_sheet(rows(c));
+                    ws['!cols'] = [{
+                        wch: 6
+                    }, {
+                        wch: 14
+                    }, {
+                        wch: 32
+                    }, {
+                        wch: 8
+                    }];
+                    XLSX.utils.book_append_sheet(wb, ws, n)
+                });
+                XLSX.writeFile(wb, fn + '.xlsx');
+                return
+            }
+            const q = v => '"' + String(v).replace(/"/g, '""') + '"',
+                csv = '\ufeff' + list.map(c => rows(c).map(r => r.map(q).join(',')).join('\n')).join('\n\n'),
+                a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], {
+                type: 'text/csv;charset=utf-8'
+            }));
+            a.download = fn + '.csv';
+            a.click();
+            toast('엑셀 라이브러리를 불러오지 못해 CSV로 저장했어요.')
+        }
+
+        /* ---------- 로그인 / 부팅 ---------- */
+        function showLogin(msg) {
+            $('boot').classList.add('hide');
+            $('app').classList.add('hide');
+            $('admin').classList.add('hide');
+            $('dock').classList.add('hide');
+            $('me').classList.add('hide');
+            $('login').classList.remove('hide');
+            const e = $('loginErr');
+            if (msg) {
+                e.textContent = msg;
+                e.classList.remove('hide')
+            }
+            else
+                e.classList.add('hide')
+        }
+        function showApp() {
+            $('boot').classList.add('hide');
+            $('login').classList.add('hide');
+            $('app').classList.remove('hide');
+            $('dock').classList.remove('hide');
+            $('me').classList.remove('hide');
+            $('admBtn').classList.toggle('hide', user.role !== 'teacher')
+        }
+        async function load() {
+            const r = await api('me');
+            user = r.user;
+            offers = r.offerings;
+            days = r.days;
+            seats = new Map(Object.entries(r.seatInfo || {}));
+            final = !!r.isFinal;
+            chosen.clear();
+            elec.clear();
+            (r.selectedIds || []).forEach(id => {
+                const o = byId(id);
+                if (!o)
+                    return;
+                if (o.kind === 'elective')
+                    elec.set(o.date, o.course_key);
+                else if (allowed(o))
+                    chosen.set(slot(o.date, o.period), id)
+            });
+            const i = days.findIndex(d => dayMissing(d) > 0);
+            cur = i < 0 ? 0 : i;
+            dirty = false;
+            user.name && ($('meName').textContent = user.name);
+            showApp();
+            render()
+        }
+        async function boot() {
+            $('boot').classList.remove('hide');
+            $('login').classList.add('hide');
+            $('app').classList.add('hide');
+            $('retry').classList.add('hide');
+            $('bootMsg').textContent = '학교 계정 확인 중…';
+            $('boot').querySelector('.spin').classList.remove('hide');
+            try {
+                const q = new URLSearchParams(location.search);
+                const authErr = q.get('error_description') || q.get('error');
+                if (authErr) {
+                    history.replaceState({}, '', location.pathname);
+                    showLogin('로그인이 취소되었거나 실패했습니다. 다시 시도해 주세요.');
+                    return
+                }
+                let {
+                    data
+                } = await sb.auth.getSession();
+                let session = data && data.session;
+                const code = q.get('code');
+                if (!session && code) {
+                    const ex = await sb.auth.exchangeCodeForSession(code);
+                    session = ex && ex.data && ex.data.session;
+                    history.replaceState({}, '', location.pathname)
+                }
+                if (!session) {
+                    showLogin();
+                    return
+                }
+                email = session.user.email;
+                await load()
+            } catch (e) {
+                if (e && e.code === 'DOMAIN') {
+                    try {
+                        await sb.auth.signOut()
+                    } catch (x) {}
+                    showLogin(e.message);
+                    return
+                }
+                $('bootMsg').textContent = e.message;
+                $('boot').querySelector('.spin').classList.add('hide');
+                $('retry').classList.remove('hide')
+            }
+        }
+        $('retry').onclick = boot;
+        $('gbtn').onclick = async () => {
+            $('loginErr').classList.add('hide');
+            const redirectTo = location.origin + '/';
+            const {
+                error
+            } = await sb.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo,
+                    queryParams: {
+                        hd: 'miraldure.com',
+                        prompt: 'select_account'
+                    }
+                }
+            });
+            if (error) {
+                const e = $('loginErr');
+                e.textContent = error.message;
+                e.classList.remove('hide')
+            }
+        };
+        $('outBtn').onclick = async () => {
+            if (dirty && !confirm('저장하지 않은 변경이 있어요. 로그아웃할까요?'))
+                return;
+            dirty = false;
+            await sb.auth.signOut();
+            location.reload()
+        };
+        setInterval(() => {
+            if (user && !busy && !adminOn && document.visibilityState === 'visible')
+                refreshSeats()
+        }, 25000 + Math.random() * 8000);
+        addEventListener('beforeunload', e => {
+            if (dirty) {
+                e.preventDefault();
+                e.returnValue = ''
+            }
+        });
+
+        (async function start() {
+            try {
+                const res = await fetch('/api/camp');
+                const j = await res.json();
+                if (!j || !j.ok || !j.config)
+                    throw new Error('사이트 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+                sb = supabase.createClient(j.config.supabaseUrl, j.config.supabaseAnonKey, {
+                    auth: {
+                        flowType: 'pkce',
+                        persistSession: true,
+                        autoRefreshToken: true,
+                        detectSessionInUrl: true
+                    }
+                });
+                sb.auth.onAuthStateChange((evt, s) => {
+                    if (evt === 'SIGNED_OUT')
+                        showLogin()
+                });
+                await boot()
+            } catch (e) {
+                $('bootMsg').textContent = e.message;
+                $('boot').querySelector('.spin').classList.add('hide');
+                $('retry').classList.remove('hide')
+            }
+        })();
+    })();
+    </script>
+</body>
+</html>
