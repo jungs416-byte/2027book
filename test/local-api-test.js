@@ -3,7 +3,8 @@
  * 로컬 API 점검 스크립트
  *  - Supabase의 auth/v1/user 호출만 가짜 사용자로 바꾸고,
  *    나머지 REST/RPC 호출은 실제 Supabase로 나갑니다.
- *  - 쓰기가 일어나는 요청(action:'save')은 규칙 위반 케이스만 검사합니다.
+ *  - 규칙 위반 케이스는 쓰기가 일어나지 않습니다. 저장이 성공하는 케이스 1건만
+ *    임시 계정(rule-check@miraldure.com)으로 넣었다가 끝나면 삭제합니다.
  *
  * 실행: SUPABASE_SERVICE_ROLE_KEY=... node test/local-api-test.js
  */
@@ -17,7 +18,9 @@ if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
 }
 
 const realFetch = global.fetch;
-let fakeUser = { id: 'test-user', email: 'jungsik.park@miraldure.com', user_metadata: { full_name: '박정식' } };
+const TEACHER = { id: 'test-user', email: 'jungsik.park@miraldure.com', user_metadata: { full_name: '박정식' } };
+const TEST_EMAIL = 'rule-check@miraldure.com';
+let fakeUser = TEACHER;
 
 global.fetch = async (url, init) => {
   const u = String(url);
@@ -31,6 +34,31 @@ global.fetch = async (url, init) => {
 };
 
 const handler = require(path.join(__dirname, '..', 'api', 'camp.js'));
+
+const sbHeaders = {
+  apikey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  Authorization: 'Bearer ' + process.env.SUPABASE_SERVICE_ROLE_KEY,
+  'Content-Type': 'application/json'
+};
+
+async function sbDeleteRegistrations(email) {
+  const res = await realFetch(
+    process.env.SUPABASE_URL + '/rest/v1/camp_registrations?email=eq.' + encodeURIComponent(email),
+    { method: 'DELETE', headers: sbHeaders }
+  );
+  return res.status;
+}
+
+async function sbCountRegistrations(email) {
+  const res = await realFetch(
+    process.env.SUPABASE_URL +
+      '/rest/v1/camp_registrations?select=email&email=eq.' +
+      encodeURIComponent(email),
+    { headers: sbHeaders }
+  );
+  const rows = res.ok ? await res.json() : null;
+  return Array.isArray(rows) ? rows.length : -1;
+}
 
 function call(method, body, opts) {
   const options = opts || {};
@@ -77,8 +105,10 @@ function call(method, body, opts) {
   console.log('\n[2] me (로그인 사용자 신청 현황)');
   const me = await call('POST', { action: 'me' });
   ok(me.status === 200 && me.body.ok, 'me 성공', 'status ' + me.status);
+  let off = [];
   if (me.body.ok) {
     const d = me.body.data;
+    off = d.offerings;
     console.log('     user:', d.user.name, d.user.email, d.user.role);
     console.log('     offerings:', d.offerings.length, '/ selected:', d.selectedIds.length, '/ seats:', Object.keys(d.seatInfo).length, '/ isFinal:', d.isFinal);
     ok(d.offerings.length > 100, '수업 목록 로드(184건 기대)', d.offerings.length + '건');
@@ -86,7 +116,21 @@ function call(method, body, opts) {
     ok(sample && sample.capacity === null, '선택수업 정원 무제한(999→null) 매핑', sample && String(sample.capacity));
     const seat = d.offerings.find((o) => o.kind === 'reading');
     ok(!!d.seatInfo[seat.id], '좌석 정보 매핑', seat.id + ' remaining ' + d.seatInfo[seat.id].remaining);
+    // 4번 과목명 변경 확인 (Supabase camp_classes.title)
+    const seungjae = d.offerings.find((o) => o.course_key === 'seungjae_tbd');
+    const yunju = d.offerings.find((o) => o.course_key === 'yunju_tbd');
+    const gwang = d.offerings.find((o) => o.course_key === 'bible_gwang');
+    ok(seungjae && seungjae.course_label === '상식파괴-너의 생각을 바꿔 줄 과학도서', '이승재 선택수업 과목명', seungjae && seungjae.course_label);
+    ok(yunju && yunju.course_label === '중학생이 되어 다시 보는 그림책', '이윤주 선택수업 과목명', yunju && yunju.course_label);
+    ok(gwang && /시읽기/.test(gwang.course_label), '9서광 과목명 시읽기', gwang && gwang.course_label);
   }
+
+  const idOf = (date, period, key) => {
+    const o = off.find((x) => x.date === date && x.period === period && x.course_key === key);
+    return o ? o.id : null;
+  };
+  const pick = (list) => list.map((a) => idOf(a[0], a[1], a[2]));
+  const missing = (ids) => ids.filter((i) => !i).length;
 
   console.log('\n[3] seats (잔여석 새로고침)');
   const seats = await call('POST', { action: 'seats' });
@@ -98,7 +142,7 @@ function call(method, body, opts) {
   fakeUser = { id: 'x', email: 'someone@gmail.com', user_metadata: { full_name: '외부인' } };
   const badDomain = await call('POST', { action: 'me' });
   ok(badDomain.status === 403 && badDomain.body.code === 'DOMAIN', 'gmail 계정 → 403 DOMAIN', badDomain.status + ' ' + badDomain.body.error);
-  fakeUser = { id: 'test-user', email: 'jungsik.park@miraldure.com', user_metadata: { full_name: '박정식' } };
+  fakeUser = TEACHER;
 
   console.log('\n[5] 규칙 검증 (DB 쓰기 없음)');
   const dup = await call('POST', {
@@ -120,15 +164,133 @@ function call(method, body, opts) {
     offeringIds: ['2027-01-26|1|reading|room_hyunju'],
     isFinal: true
   });
-  ok(strictShort.status === 400 && /책읽기는 2주 동안 14시간/.test(strictShort.body.error), '최종 제출 14시간 미달 → 400', strictShort.body.error);
+  ok(strictShort.status === 400 && /책읽기는 2주 동안 13시간/.test(strictShort.body.error), '최종 제출 13시간 미달 → 400', strictShort.body.error);
 
   const teacherOnly = await call('POST', { action: 'attendance', date: '2027-01-26', period: 1 });
   ok(teacherOnly.status === 200 && teacherOnly.body.ok, '교사 출석부 조회', 'classes ' + (teacherOnly.body.data ? teacherOnly.body.data.classes.length : '-'));
+  if (teacherOnly.body.ok) {
+    const gwangCls = teacherOnly.body.data.classes.find((c) => /bible_gwang/.test(String(c.id)));
+    ok(!gwangCls || gwangCls.courseLabel === '9서광 시읽기', '출석부 9서광 반 이름', gwangCls && gwangCls.courseLabel);
+  }
 
   fakeUser = { id: 'y', email: 'student@miraldure.com', user_metadata: { full_name: '학생' } };
   const studentDenied = await call('POST', { action: 'attendance', date: '2027-01-26', period: 1 });
   ok(studentDenied.status === 403, '학생 계정 출석부 → 403', studentDenied.status + ' ' + studentDenied.body.error);
-  fakeUser = { id: 'test-user', email: 'jungsik.park@miraldure.com', user_metadata: { full_name: '박정식' } };
+  fakeUser = TEACHER;
+
+  console.log('\n[6] 독서 13시간 = 책읽기 + 성경읽기 + 시읽기');
+  // 책읽기 7 + 성경읽기/시읽기 5 = 12시간 + 고정 책읽기 1시간 = 13시간
+  const thirteen = pick([
+    ['2027-01-26', 1, 'room_hyunju'],
+    ['2027-01-26', 2, 'bible_gwang'],
+    ['2027-01-28', 1, 'room_hyunju'],
+    ['2027-01-28', 2, 'bible_yunju'],
+    ['2027-01-29', 1, 'room_eunhye'],
+    ['2027-01-29', 2, 'bible_yunju'],
+    ['2027-02-01', 1, 'room_somin'],
+    ['2027-02-01', 2, 'bible_gwang'],
+    ['2027-02-02', 1, 'room_hyunseung'],
+    ['2027-02-02', 2, 'soyoung'],
+    ['2027-02-04', 1, 'room_hyunju'],
+    ['2027-02-04', 2, 'bible_yunju']
+  ]);
+  ok(missing(thirteen) === 0, '13시간 구성용 수업 ID 확보', missing(thirteen) + '건 누락');
+  const thirteenRes = await call('POST', { action: 'save', offeringIds: thirteen, isFinal: true });
+  ok(
+    thirteenRes.status === 400 && /선택수업 5개를 골라야/.test(thirteenRes.body.error || ''),
+    '성경읽기·시읽기를 포함해 13시간 채우면 독서 시간 검증 통과(다음 규칙에서 걸림)',
+    thirteenRes.status + ' ' + thirteenRes.body.error
+  );
+
+  const twelve = pick([
+    ['2027-01-26', 1, 'room_hyunju'],
+    ['2027-01-26', 2, 'bible_gwang'],
+    ['2027-01-28', 1, 'room_hyunju'],
+    ['2027-01-28', 2, 'bible_yunju'],
+    ['2027-01-29', 1, 'room_eunhye'],
+    ['2027-01-29', 2, 'bible_yunju'],
+    ['2027-02-01', 1, 'room_somin'],
+    ['2027-02-01', 2, 'bible_gwang'],
+    ['2027-02-02', 1, 'room_hyunseung'],
+    ['2027-02-02', 2, 'soyoung'],
+    ['2027-02-04', 1, 'room_hyunju']
+  ]);
+  const twelveRes = await call('POST', { action: 'save', offeringIds: twelve, isFinal: true });
+  ok(
+    twelveRes.status === 400 && /책읽기는 2주 동안 13시간/.test(twelveRes.body.error || ''),
+    '12시간(성경읽기 1건 제외) → 400 (13시간 미달)',
+    twelveRes.status + ' ' + twelveRes.body.error
+  );
+
+  console.log('\n[7] 8소영반 7시간 상한');
+  const soyoung8 = pick([
+    ['2027-01-26', 1, 'soyoung'],
+    ['2027-01-26', 2, 'soyoung'],
+    ['2027-01-26', 3, 'soyoung'],
+    ['2027-01-26', 4, 'soyoung'],
+    ['2027-01-28', 1, 'soyoung'],
+    ['2027-01-28', 2, 'soyoung'],
+    ['2027-01-28', 3, 'soyoung'],
+    ['2027-01-29', 1, 'soyoung']
+  ]);
+  ok(missing(soyoung8) === 0, '8소영반 수업 ID 8개 확보', missing(soyoung8) + '건 누락');
+  const overCap = await call('POST', { action: 'save', offeringIds: soyoung8, isFinal: false });
+  ok(
+    overCap.status === 400 && /8소영반은 최대 7시간까지만/.test(overCap.body.error || ''),
+    '8소영반 8시간 → 400',
+    overCap.status + ' ' + overCap.body.error
+  );
+
+  const soyoung7 = soyoung8.slice(0, 7);
+  const cap7 = await call('POST', {
+    action: 'save',
+    offeringIds: soyoung7.concat([idOf('2027-01-25', 5, 'sentence'), idOf('2027-01-26', 5, 'sentence')]),
+    isFinal: false
+  });
+  ok(
+    cap7.status === 400 && !/8소영반/.test(cap7.body.error || '') && /선택수업/.test(cap7.body.error || ''),
+    '8소영반 7시간은 통과(선택수업 규칙에서 걸림)',
+    cap7.status + ' ' + cap7.body.error
+  );
+
+  console.log('\n[8] 시읽기 규칙 문구');
+  const gwangTwice = pick([
+    ['2027-01-26', 1, 'bible_gwang'],
+    ['2027-01-26', 2, 'bible_gwang']
+  ]);
+  const gwangTwiceRes = await call('POST', { action: 'save', offeringIds: gwangTwice, isFinal: false });
+  ok(
+    gwangTwiceRes.status === 400 && /시읽기는 하루에 1번만/.test(gwangTwiceRes.body.error || ''),
+    '시읽기 하루 2회 → 400',
+    gwangTwiceRes.status + ' ' + gwangTwiceRes.body.error
+  );
+
+  const gwangFive = pick([
+    ['2027-01-26', 1, 'bible_gwang'],
+    ['2027-01-28', 1, 'bible_gwang'],
+    ['2027-01-29', 1, 'bible_gwang'],
+    ['2027-02-01', 1, 'bible_gwang'],
+    ['2027-02-02', 1, 'bible_gwang']
+  ]);
+  const gwangFiveRes = await call('POST', { action: 'save', offeringIds: gwangFive, isFinal: false });
+  ok(
+    gwangFiveRes.status === 400 && /9서광 시읽기는 최대 4회/.test(gwangFiveRes.body.error || ''),
+    '시읽기 5회 → 400',
+    gwangFiveRes.status + ' ' + gwangFiveRes.body.error
+  );
+
+  console.log('\n[9] 임시 계정으로 저장 경로 확인 (끝나면 삭제)');
+  try {
+    await sbDeleteRegistrations(TEST_EMAIL);
+    fakeUser = { id: 'rule-check', email: TEST_EMAIL, user_metadata: { full_name: '규칙점검' } };
+    const saved7 = await call('POST', { action: 'save', offeringIds: soyoung7, isFinal: false });
+    ok(saved7.status === 200 && saved7.body.ok, '8소영반 7시간 임시 저장 → 200', saved7.status + ' ' + (saved7.body.error || ''));
+  } finally {
+    const delStatus = await sbDeleteRegistrations(TEST_EMAIL);
+    const left = await sbCountRegistrations(TEST_EMAIL);
+    ok(delStatus < 300 && left === 0, '임시 계정 신청 삭제', 'delete ' + delStatus + ', 남은 행 ' + left);
+  }
+  fakeUser = TEACHER;
 
   console.log('\n' + (fail ? '실패 ' + fail + '건' : '모든 점검 통과'));
   process.exit(fail ? 1 : 0);

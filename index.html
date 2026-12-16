@@ -962,7 +962,7 @@
             movie: '영화',
             elective: '선택수업'
         };
-        const COURSES = [['sentence', '책 속 한 문장 꾸미기', '변영애'], ['bookcover', '자신만의 북커버', '이은종'], ['acting', '연기낭독', '고현승'], ['yunju_tbd', '미정', '이윤주'], ['seungjae_tbd', '미정', '이승재']];
+        const COURSES = [['sentence', '책 속 한 문장 꾸미기', '변영애'], ['bookcover', '자신만의 북커버', '이은종'], ['acting', '연기낭독', '고현승'], ['yunju_tbd', '중학생이 되어 다시 보는 그림책', '이윤주'], ['seungjae_tbd', '상식파괴-너의 생각을 바꿔 줄 과학도서', '이승재']];
         const FX = [['2027-01-25', 1, 1, '시작예배'], ['2027-01-25', 2, 2, 'OT (전체모임)'], ['2027-01-25', 3, 3, '두레별 모임'], ['2027-01-25', 4, 4, '책읽기'], ['2027-01-26', 6, 6, '방학과제 예선'], ['2027-01-27', 1, 4, '책방 나들이'], ['2027-01-27', 6, 6, '방학과제 본선'], ['2027-01-28', 4, 4, '두레별 모임 2'], ['2027-01-28', 5, 6, '만국박람회'], ['2027-01-29', 5, 6, '소명 발표'], ['2027-02-01', 5, 5, '두레별 모임 3'], ['2027-02-02', 6, 6, '두레별 모임 4'], ['2027-02-03', 1, 4, '통합 · 미니 올림픽'], ['2027-02-03', 5, 6, '하교'], ['2027-02-04', 4, 4, '두레별 모임 5'], ['2027-02-04', 5, 6, '독서 골든벨'], ['2027-02-05', 1, 2, '돋움 예배'], ['2027-02-05', 3, 4, '반별 정리']];
         let sb = null,
             authUser = null,
@@ -1081,13 +1081,13 @@
                 if (ex.filter(x => x.kind === 'movie' && (x.date < '2027-02-01' ? 1 : 2) === w).length >= 2)
                     return '영화는 한 주에 2회까지예요.'
             }
-            if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 6)
-                return '소영반은 2주 동안 6회까지예요.';
+            if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 7)
+                return '8소영반은 최대 7시간까지만 신청할 수 있습니다.';
             if (o.course_key === 'bible_gwang') {
                 if (ex.some(x => x.course_key === 'bible_gwang' && x.date === o.date))
-                    return '특별한 책읽기는 하루에 1번만 신청할 수 있습니다.';
+                    return '시읽기는 하루에 1번만 신청할 수 있습니다.';
                 if (ex.filter(x => x.course_key === 'bible_gwang').length >= 4)
-                    return '9서광 특별한 책읽기는 최대 4회까지만 선택할 수 있습니다.';
+                    return '9서광 시읽기는 최대 4회까지만 선택할 수 있습니다.';
             }
             return ''
         }
@@ -1103,26 +1103,28 @@
                 n++;
             if (d.date !== '2027-01-25' && d.date !== '2027-01-27' && ![...chosen.values()].some(i => {
                 const o = byId(i);
-                return o && o.date === d.date && (o.kind === 'reading' || o.course_key === 'bible_gwang')
+                return o && o.date === d.date && (o.kind === 'reading' || o.kind === 'bible')
             }))
                 n++;
             return n
         }
         function check() {
             const rows = ids().map(byId).filter(Boolean),
-                rd = rows.filter(o => o.kind === 'reading' || o.course_key === 'bible_gwang'),
+                rd = rows.filter(o => o.kind === 'reading' || o.kind === 'bible'),
                 hrs = rd.length + 1,
                 mv = rows.filter(o => o.kind === 'movie'),
                 mn = rows.filter(o => o.kind === 'mane'),
                 el = rows.filter(o => o.kind === 'elective'),
                 elNeed = days.filter(d => d.elective).length || 5,
                 is = [];
-            if (hrs < 14)
-                is.push(`책읽기를 ${14 - hrs}시간 더 선택해 주세요. (${hrs}/14)`);
+            if (hrs < 13)
+                is.push(`책읽기를 ${13 - hrs}시간 더 선택해 주세요. (${hrs}/13)`);
             days.forEach(d => {
                 if (d.date !== '2027-01-25' && d.date !== '2027-01-27' && !rd.some(o => o.date === d.date))
                     is.push(`${md(d.date)} 책읽기를 1시간 이상 선택해 주세요.`)
             });
+            if (rows.filter(o => o.course_key === 'soyoung').length > 7)
+                is.push('8소영반은 최대 7시간까지만 신청할 수 있습니다.');
             if (new Set(mn.map(o => o.date)).size < mn.length)
                 is.push('마네는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
             if (mn.length > 4)
@@ -1149,7 +1151,7 @@
             const v = check();
             $('meName').textContent = user.name;
             const elNeed = days.filter(d => d.elective).length || 5;
-            $('stats').innerHTML = stat('독서(시간)', v.hrs, 14, 'var(--readingc)') + stat('선택수업', v.el, elNeed, 'var(--electivec)') + stat('마네', v.mn, 4, 'var(--manec)') + stat('영화', v.mv, 3, 'var(--moviec)');
+            $('stats').innerHTML = stat('독서(시간)', v.hrs, 13, 'var(--readingc)') + stat('선택수업', v.el, elNeed, 'var(--electivec)') + stat('마네', v.mn, 4, 'var(--manec)') + stat('영화', v.mv, 3, 'var(--moviec)');
             $('tabs').innerHTML = days.map((d, i) => `<button class="tab${i === cur ? ' act' : ''}${dayMissing(d) === 0 ? ' done' : ''}" data-i="${i}"><small>${d.label.split(' ').pop().slice(0, 1)}</small><b>${md(d.date)}</b></button>`).join('');
             const d = days[cur],
                 m = dayMissing(d);
@@ -1180,7 +1182,7 @@
                     os = offers.filter(o => o.date === d.date && o.period === p && o.kind !== 'elective' && allowed(o));
                 if (!os.length)
                     continue;
-                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '특별한 책읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}" data-id="${esc(o.id)}"${full ? ' disabled' : ''}><span class="kt">${kt}</span><b>${esc(t)}</b><small>${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
+                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '시읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}" data-id="${esc(o.id)}"${full ? ' disabled' : ''}><span class="kt">${kt}</span><b>${esc(t)}</b><small>${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
             }
             $('day').innerHTML = h;
             $('prev').disabled = cur === 0;
@@ -1208,7 +1210,7 @@
                 else {
                     const m = limitMsg(key, o);
                     if (m) {
-                        if (o.course_key === 'bible_gwang')
+                        if (o.course_key === 'bible_gwang' || o.course_key === 'soyoung')
                             showWarn(m);
                         else
                             toast(m, 1);
@@ -1329,7 +1331,7 @@
                         const sp = o.span_periods || 1;
                         for (let n = 1; n < sp; n++)
                             sk.add(slot(d.date, p + n));
-                        h += `<td class="k-${o.course_key === 'bible_gwang' ? 'special' : o.kind}" rowspan="${sp}"><b>${o.course_key === 'bible_gwang' ? '특별한 책읽기' : o.kind === 'elective' ? esc(o.course_label) : KN[o.kind]}</b>${o.course_key === 'bible_gwang' ? '<br>9서광' : o.kind === 'reading' || o.kind === 'bible' || o.kind === 'mane' ? '<br>' + esc(o.room) : o.kind === 'elective' ? '<br>' + esc(o.instructor) : ''}</td>`
+                        h += `<td class="k-${o.course_key === 'bible_gwang' ? 'special' : o.kind}" rowspan="${sp}"><b>${o.course_key === 'bible_gwang' ? '시읽기' : o.kind === 'elective' ? esc(o.course_label) : KN[o.kind]}</b>${o.course_key === 'bible_gwang' ? '<br>9서광' : o.kind === 'reading' || o.kind === 'bible' || o.kind === 'mane' ? '<br>' + esc(o.room) : o.kind === 'elective' ? '<br>' + esc(o.instructor) : ''}</td>`
                     });
                     h += '</tr>'
                 }
@@ -1384,7 +1386,7 @@
             }
         });
         let att = null;
-        const clsLabel = c => c.kind === 'movie' ? `${c.courseLabel} (${c.startPeriod}–${c.startPeriod + c.spanPeriods - 1}교시)` : `${KN[c.kind] || ''} · ${c.room || c.courseLabel}`;
+        const clsLabel = c => c.kind === 'movie' ? `${c.courseLabel} (${c.startPeriod}–${c.startPeriod + c.spanPeriods - 1}교시)` : `${/bible_gwang/.test(String(c.id)) ? '시읽기' : KN[c.kind] || ''} · ${c.room || c.courseLabel}`;
         $('aDate').onchange = $('aPer').onchange = () => {
             att = null;
             $('aCls').innerHTML = ''

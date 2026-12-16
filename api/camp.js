@@ -270,27 +270,28 @@ function validateSchedule(ids, byId, email, strict) {
   });
   if (new Set(occupied).size !== occupied.length) throw new ApiError(400, '같은 교시에 두 수업을 신청할 수 없습니다.');
 
-  const reading = rows.filter((o) => o.kind === 'reading' || o.course_key === 'bible_gwang');
+  // 책읽기(reading) + 성경읽기(bible, 9윤주반) + 시읽기(bible, 9서광)을 모두 독서 시간으로 합산한다.
+  const reading = rows.filter((o) => o.kind === 'reading' || o.kind === 'bible');
   const byDay = {};
   DAY_CONFIG.forEach((d) => (byDay[d.date] = 0));
   byDay['2027-01-25'] = 1;
   reading.forEach((o) => (byDay[o.date] = (byDay[o.date] || 0) + 1));
   const readingHours = reading.length + 1;
 
-  if (strict && readingHours < 14) {
-    throw new ApiError(400, '책읽기는 2주 동안 14시간 이상 필요합니다. 현재 ' + readingHours + '시간입니다.');
+  if (strict && readingHours < 13) {
+    throw new ApiError(400, '책읽기는 2주 동안 13시간 이상 필요합니다. 현재 ' + readingHours + '시간입니다.');
   }
   if (strict && DAY_CONFIG.some((d) => d.date !== '2027-01-27' && (byDay[d.date] || 0) < 1)) {
     throw new ApiError(400, '신청일마다 책읽기를 1시간 이상 선택해야 합니다.');
   }
-  if (reading.filter((o) => o.course_key === 'soyoung').length > 6) {
-    throw new ApiError(400, '소영반은 2주 동안 최대 6회입니다.');
+  if (reading.filter((o) => o.course_key === 'soyoung').length > 7) {
+    throw new ApiError(400, '8소영반은 최대 7시간까지만 신청할 수 있습니다.');
   }
   const spReading = rows.filter((o) => o.course_key === 'bible_gwang');
   if (new Set(spReading.map((o) => o.date)).size !== spReading.length) {
-    throw new ApiError(400, '특별한 책읽기는 하루에 1번만 신청할 수 있습니다.');
+    throw new ApiError(400, '시읽기는 하루에 1번만 신청할 수 있습니다.');
   }
-  if (spReading.length > 4) throw new ApiError(400, '9서광 특별한 책읽기는 최대 4회까지만 선택할 수 있습니다.');
+  if (spReading.length > 4) throw new ApiError(400, '9서광 시읽기는 최대 4회까지만 선택할 수 있습니다.');
 
   const movies = rows.filter((o) => o.kind === 'movie');
   if (new Set(movies.map((o) => o.date)).size !== movies.length) {
