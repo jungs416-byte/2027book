@@ -320,9 +320,20 @@
         font-size: .76rem
     }
 
-    .opt:disabled {
+    .opt:disabled, .opt.full, .opt.used {
         opacity: .45;
         cursor:not-allowed
+    }
+
+    .opt .seat {
+        display: block;
+        margin-top: 2px;
+        font-weight: 700;
+        color: #0d4a3b
+    }
+
+    .opt.full .seat {
+        color: #b3382c
     }
 
     .opt.on:after {
@@ -938,8 +949,8 @@
     <div id="warnModal" class="hide" style="position:fixed;inset:0;background:rgba(15,35,25,.48);z-index:120;display:flex;align-items:center;justify-content:center;padding:20px">
         <div style="background:#fff;border-radius:16px;max-width:340px;width:100%;padding:22px 20px 18px;box-shadow:0 18px 44px rgba(0,0,0,.24);text-align:center">
             <div style="font-size:1.7rem;margin-bottom:6px">⚠️</div>
-            <div style="font-weight:700;font-size:1rem;margin-bottom:8px;color:#111827">신청 횟수 제한 안내</div>
-            <div id="warnMsg" style="font-size:.92rem;color:#374151;line-height:1.45;margin-bottom:18px"></div>
+            <div id="warnTitle" style="font-weight:700;font-size:1rem;margin-bottom:8px;color:#111827">신청 횟수 제한 안내</div>
+            <div id="warnMsg" style="font-size:.92rem;color:#374151;line-height:1.45;margin-bottom:18px;white-space:pre-line"></div>
             <button class="btn p" id="warnOk" style="width:100%">확인</button>
         </div>
     </div>
@@ -973,6 +984,7 @@
             seats = new Map(),
             chosen = new Map(),
             elec = new Map(),
+            savedIds = new Set(),
             final = false,
             cur = 0,
             busy = false,
@@ -1024,7 +1036,14 @@
         const fxc = l => /골든벨/.test(l) ? ' f-gold' : /두레/.test(l) ? ' f-dure' : /박람회/.test(l) ? ' f-expo' : /돋움/.test(l) ? ' f-worship' : '';
         const epOf = d => d === '2027-02-01' ? 4 : 5,
             md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`,
-            byId = id => offers.find(o => o.id === id);
+            byId = id => offers.find(o => o.id === id),
+            isFull = o => {
+                const s = o && seats.get(o.id);
+                return !!s && s.remaining <= 0
+            };
+        function showFullWarn(o) {
+            showWarn(`정원이 마감되었습니다.\n「${o.course_label}」 ${md(o.date)} ${o.period}교시 · 정원 ${o.capacity}명`, '정원 마감 안내')
+        }
         const allowed = o => {
             if (FX.some(x => x[0] === o.date && o.period <= x[2] && o.period + (o.span_periods || 1) - 1 >= x[1]))
                 return false;
@@ -1057,7 +1076,8 @@
             clearTimeout(toast.t);
             toast.t = setTimeout(() => e.classList.add('hide'), 3800)
         }
-        function showWarn(t) {
+        function showWarn(t, title) {
+            $('warnTitle').textContent = title || '신청 횟수 제한 안내';
             $('warnMsg').textContent = t;
             $('warnModal').classList.remove('hide')
         }
@@ -1134,7 +1154,7 @@
             const miss = days.filter(d => dayMissing(d) > 0).length;
             if (miss && !is.length)
                 is.push('비어 있는 교시가 있어요.');
-            if (rows.some(o => o.capacity != null && (seats.get(o.id)?.remaining ?? o.capacity) <= 0))
+            if (rows.some(o => o.capacity != null && (seats.get(o.id)?.remaining ?? o.capacity) <= 0 && !savedIds.has(o.id)))
                 is.push('정원이 마감된 수업이 포함되어 있어요.');
             return {
                 is,
@@ -1168,7 +1188,7 @@
                 if (d.elective && p === epOf(d.date)) {
                     const cur2 = elec.get(d.date) || '',
                         used = new Map([...elec].filter(([k]) => k !== d.date).map(([k, x]) => [x, k]));
-                    h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${COURSES.map(([k, n, t]) => {const u = used.get(k);return `<button class="opt k-elective${cur2 === k ? ' on' : ''}" data-el="${k}"${u ? ' disabled' : ''}><span class="kt">선택수업</span><b>${esc(n)}</b><small>${esc(t)} 선생님${u ? ' · ' + md(u) + ' 선택' : ''}</small></button>`}).join('')}</div></div></div>`;
+                    h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${COURSES.map(([k, n, t]) => {const on = cur2 === k,u = used.get(k),eo = offers.find(x => x.date === d.date && x.kind === 'elective' && x.course_key === k),s = eo && seats.get(eo.id),full = !!s && s.remaining <= 0 && !on,seat = full ? '마감' : s ? '남은 자리 ' + s.remaining : (eo && eo.capacity ? '정원 ' + eo.capacity : '');return `<button class="opt k-elective${on ? ' on' : ''}${full ? ' full' : ''}${u ? ' used' : ''}" data-el="${k}"><span class="kt">선택수업</span><b>${esc(n)}</b><small>${esc(t)} 선생님${u ? ' · ' + md(u) + ' 선택' : ''}</small><small class="seat">${esc(seat)}</small></button>`}).join('')}</div></div></div>`;
                     continue
                 }
                 if (p > d.periods)
@@ -1182,7 +1202,7 @@
                     os = offers.filter(o => o.date === d.date && o.period === p && o.kind !== 'elective' && allowed(o));
                 if (!os.length)
                     continue;
-                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '시읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}" data-id="${esc(o.id)}"${full ? ' disabled' : ''}><span class="kt">${kt}</span><b>${esc(t)}</b><small>${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
+                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '시읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}${full ? ' full' : ''}" data-id="${esc(o.id)}"><span class="kt">${kt}</span><b>${esc(t)}</b><small class="seat">${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
             }
             $('day').innerHTML = h;
             $('prev').disabled = cur === 0;
@@ -1200,7 +1220,28 @@
             const d = days[cur];
             if (b.dataset.el) {
                 const k = b.dataset.el;
-                elec.get(d.date) === k ? elec.delete(d.date) : elec.set(d.date, k)
+                if ((elec.get(d.date) || '') === k) {
+                    // 이미 내가 고른 과목이면 정원이 찬 상태여도 취소할 수 있다.
+                    elec.delete(d.date)
+                } else {
+                    const usedDate = [...elec].find(([dt, x]) => dt !== d.date && x === k),
+                        u = usedDate ? usedDate[0] : '',
+                        eo = offers.find(x => x.date === d.date && x.kind === 'elective' && x.course_key === k),
+                        full = isFull(eo);
+                    if (u && full) {
+                        showWarn(`이미 ${md(u)}에 선택한 선택수업이고, 이 날짜(${md(d.date)})는 정원이 마감되었습니다.`, '선택수업 안내');
+                        return
+                    }
+                    if (u) {
+                        showWarn(`이미 ${md(u)}에 선택한 선택수업이에요. ${md(u)}에서 취소한 뒤 선택할 수 있어요.`, '선택수업 안내');
+                        return
+                    }
+                    if (full) {
+                        showFullWarn(eo);
+                        return
+                    }
+                    elec.set(d.date, k)
+                }
             }
             else {
                 const o = byId(b.dataset.id),
@@ -1208,6 +1249,10 @@
                 if (chosen.get(key) === o.id)
                     chosen.delete(key);
                 else {
+                    if (isFull(o)) {
+                        showFullWarn(o);
+                        return
+                    }
                     const m = limitMsg(key, o);
                     if (m) {
                         if (o.course_key === 'bible_gwang' || o.course_key === 'soyoung')
@@ -1268,12 +1313,14 @@
             }
             busy = true;
             render();
+            const sent = ids();
             try {
                 const r = await api('save', {
-                    offeringIds: ids(),
+                    offeringIds: sent,
                     isFinal: fin
                 });
                 final = !!r.isFinal;
+                savedIds = final ? new Set(sent) : new Set();
                 dirty = false;
                 toast(r.message)
             } catch (e) {
@@ -1499,6 +1546,7 @@
             days = r.days;
             seats = new Map(Object.entries(r.seatInfo || {}));
             final = !!r.isFinal;
+            savedIds = final ? new Set((r.selectedIds || []).map(String)) : new Set();
             chosen.clear();
             elec.clear();
             (r.selectedIds || []).forEach(id => {

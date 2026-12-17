@@ -54,8 +54,7 @@ const FIXED_SCHEDULE = [
   { date: '2027-02-05', start: 1, end: 2, label: '돋움 예배' },
   { date: '2027-02-05', start: 3, end: 4, label: '반별 정리' }
 ];
-// camp_classes.capacity 는 NOT NULL 이라, 정원이 없는 선택수업은 사실상 무제한 값으로 저장한다.
-const SB_UNLIMITED_CAPACITY = 999;
+// 선택수업도 2026-12-17부터 다른 수업과 같은 정원(16명)을 가진다.
 
 /* ---------------------------------------------------------------
  * 공통 유틸
@@ -165,7 +164,6 @@ async function getClassRows() {
 
 function offeringFromRow(r) {
   const capacity = r.capacity === null || r.capacity === undefined ? null : Number(r.capacity);
-  const unlimited = String(r.category) === 'elective' && capacity === SB_UNLIMITED_CAPACITY;
   const instructorRaw = r.instructor ? String(r.instructor).trim() : '';
   const roomRaw = r.room ? String(r.room).trim() : '';
   // 시트 '수업목록' 동기화 결과에서 선택수업의 강사 열이 '1'로 들어가 있어,
@@ -180,7 +178,7 @@ function offeringFromRow(r) {
     course_label: String(r.title),
     instructor,
     room: roomRaw,
-    capacity: unlimited ? null : capacity,
+    capacity: capacity,
     span_periods: Number(r.span_periods || 1),
     enrolled: Number(r.enrolled || 0),
     remaining: Number(r.remaining || 0)

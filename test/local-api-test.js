@@ -49,6 +49,35 @@ async function sbDeleteRegistrations(email) {
   return res.status;
 }
 
+async function sbInsertRegistrations(rows) {
+  const res = await realFetch(process.env.SUPABASE_URL + '/rest/v1/camp_registrations', {
+    method: 'POST',
+    headers: sbHeaders,
+    body: JSON.stringify(rows)
+  });
+  return res.status;
+}
+
+async function sbDeleteRegistrationsLike(prefix) {
+  const res = await realFetch(
+    process.env.SUPABASE_URL + '/rest/v1/camp_registrations?email=like.' + encodeURIComponent(prefix) + '*',
+    { method: 'DELETE', headers: sbHeaders }
+  );
+  return res.status;
+}
+
+async function sbCountRegistrationsLike(prefix) {
+  const res = await realFetch(
+    process.env.SUPABASE_URL +
+      '/rest/v1/camp_registrations?select=email&email=like.' +
+      encodeURIComponent(prefix) +
+      '*',
+    { headers: sbHeaders }
+  );
+  const rows = res.ok ? await res.json() : null;
+  return Array.isArray(rows) ? rows.length : -1;
+}
+
 async function sbCountRegistrations(email) {
   const res = await realFetch(
     process.env.SUPABASE_URL +
@@ -113,7 +142,24 @@ function call(method, body, opts) {
     console.log('     offerings:', d.offerings.length, '/ selected:', d.selectedIds.length, '/ seats:', Object.keys(d.seatInfo).length, '/ isFinal:', d.isFinal);
     ok(d.offerings.length > 100, '수업 목록 로드(184건 기대)', d.offerings.length + '건');
     const sample = d.offerings.find((o) => o.kind === 'elective');
-    ok(sample && sample.capacity === null, '선택수업 정원 무제한(999→null) 매핑', sample && String(sample.capacity));
+    ok(sample && sample.capacity === 16, '선택수업 정원 16 매핑', sample && String(sample.capacity));
+    const electives = d.offerings.filter((o) => o.kind === 'elective');
+    ok(electives.length === 25 && electives.every((o) => o.capacity === 16), '선택수업 25개 모두 정원 16', electives.length + '개');
+    const elSeat = sample && d.seatInfo[sample.id];
+    ok(
+      elSeat &&
+        elSeat.capacity === 16 &&
+        typeof elSeat.current_count === 'number' &&
+        typeof elSeat.remaining === 'number' &&
+        elSeat.remaining === Math.max(16 - elSeat.current_count, 0),
+      '선택수업 seatInfo(capacity/current_count/remaining)',
+      JSON.stringify(elSeat)
+    );
+    ok(
+      d.offerings.every((o) => d.seatInfo[o.id] && d.seatInfo[o.id].capacity === o.capacity),
+      '모든 수업에 seatInfo 포함(선택수업 포함)',
+      Object.keys(d.seatInfo).length + '/' + d.offerings.length
+    );
     const seat = d.offerings.find((o) => o.kind === 'reading');
     ok(!!d.seatInfo[seat.id], '좌석 정보 매핑', seat.id + ' remaining ' + d.seatInfo[seat.id].remaining);
     // 4번 과목명 변경 확인 (Supabase camp_classes.title)
@@ -289,6 +335,57 @@ function call(method, body, opts) {
     const delStatus = await sbDeleteRegistrations(TEST_EMAIL);
     const left = await sbCountRegistrations(TEST_EMAIL);
     ok(delStatus < 300 && left === 0, '임시 계정 신청 삭제', 'delete ' + delStatus + ', 남은 행 ' + left);
+  }
+  fakeUser = TEACHER;
+
+  console.log('\n[10] 선택수업 정원 16명·마감 차단');
+  const capTarget = '2027-01-26|5|elective|acting';
+  const capOffer = off.find((o) => o.id === capTarget);
+  ok(capOffer && capOffer.capacity === 16, '대상 선택수업 정원 16', capOffer && String(capOffer.capacity));
+  try {
+    await sbDeleteRegistrationsLike('cap-check-');
+    const fill = [];
+    for (let i = 1; i <= 16; i++) {
+      fill.push({
+        email: 'cap-check-' + String(i).padStart(2, '0') + '@miraldure.com',
+        name: '정원점검' + i,
+        role: 'student',
+        class_ids: [capTarget],
+        status: '최종 접수',
+        submitted_at: new Date().toISOString()
+      });
+    }
+    const ins = await sbInsertRegistrations(fill);
+    ok(ins < 300, '임시 최종 접수 16건 입력(정원 채움)', 'status ' + ins);
+
+    const seatsFull = await call('POST', { action: 'seats' });
+    const sf = seatsFull.body.ok && seatsFull.body.data.seatInfo[capTarget];
+    ok(sf && sf.capacity === 16 && sf.current_count >= 16 && sf.remaining === 0, '정원이 차면 seatInfo remaining 0', JSON.stringify(sf));
+
+    fakeUser = { id: 'cap-check', email: TEST_EMAIL, user_metadata: { full_name: '정원점검' } };
+    const fullSchedule = thirteen.concat(
+      pick([
+        ['2027-01-25', 5, 'sentence'],
+        ['2027-01-26', 5, 'acting'],
+        ['2027-01-27', 5, 'bookcover'],
+        ['2027-02-01', 4, 'yunju_tbd'],
+        ['2027-02-02', 5, 'seungjae_tbd']
+      ])
+    );
+    ok(missing(fullSchedule) === 0, '마감 테스트용 전체 시간표 ID 확보', missing(fullSchedule) + '건 누락');
+    const blocked = await call('POST', { action: 'save', offeringIds: fullSchedule, isFinal: true });
+    ok(
+      blocked.status === 409 &&
+        blocked.body.code === 'CAPACITY' &&
+        /정원이 마감되었습니다/.test(blocked.body.error || '') &&
+        /연기낭독/.test(blocked.body.error || ''),
+      '선택수업 정원 초과 최종 제출 → 409 CAPACITY',
+      blocked.status + ' ' + blocked.body.code + ' ' + blocked.body.error
+    );
+  } finally {
+    const del = await sbDeleteRegistrationsLike('cap-check-');
+    const left = await sbCountRegistrationsLike('cap-check-');
+    ok(del < 300 && left === 0, '정원점검 임시 행 삭제', 'delete ' + del + ', 남은 행 ' + left);
   }
   fakeUser = TEACHER;
 
