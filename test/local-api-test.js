@@ -341,6 +341,48 @@ function call(method, body, opts) {
     gwangFiveRes.status + ' ' + gwangFiveRes.body.error
   );
 
+  console.log('\n[8-2] 영화 최대 2회 제한');
+  const moviePair = pick([
+    ['2027-01-26', 3, 'movie_3_4'],
+    ['2027-01-29', 3, 'movie_3_4']
+  ]);
+  const moviePairCrossWeek = pick([
+    ['2027-01-26', 3, 'movie_3_4'],
+    ['2027-02-02', 3, 'movie_3_4']
+  ]);
+  const movieTriple = pick([
+    ['2027-01-26', 3, 'movie_3_4'],
+    ['2027-01-29', 3, 'movie_3_4'],
+    ['2027-02-02', 3, 'movie_3_4']
+  ]);
+  ok(missing(moviePair) === 0 && missing(moviePairCrossWeek) === 0 && missing(movieTriple) === 0, '영화 수업 ID 3개 확보', missing(movieTriple) + '건 누락');
+  // 영화 검증 다음에 오는 선택수업 규칙(같은 과목 중복)에서 걸리도록 해, 영화 2회는 통과하고 저장까지 가지 않게 한다.
+  const dupElective = pick([
+    ['2027-01-25', 5, 'sentence'],
+    ['2027-01-26', 5, 'sentence']
+  ]);
+  ok(missing(dupElective) === 0, '중복 선택수업 ID 2개 확보', missing(dupElective) + '건 누락');
+  const movieTwoRes = await call('POST', { action: 'save', offeringIds: moviePair.concat(dupElective), isFinal: false });
+  ok(
+    movieTwoRes.status === 400 && !/영화/.test(movieTwoRes.body.error || '') && /선택수업/.test(movieTwoRes.body.error || ''),
+    '영화 2회(같은 주) → 영화 규칙 통과(선택수업 규칙에서 걸림)',
+    movieTwoRes.status + ' ' + movieTwoRes.body.error
+  );
+  const movieTwoCrossRes = await call('POST', { action: 'save', offeringIds: moviePairCrossWeek.concat(dupElective), isFinal: false });
+  ok(
+    movieTwoCrossRes.status === 400 && !/영화/.test(movieTwoCrossRes.body.error || '') && /선택수업/.test(movieTwoCrossRes.body.error || ''),
+    '영화 2회(주 넘어 1+1) → 영화 규칙 통과(선택수업 규칙에서 걸림)',
+    movieTwoCrossRes.status + ' ' + movieTwoCrossRes.body.error
+  );
+  const movieThreeRes = await call('POST', { action: 'save', offeringIds: movieTriple, isFinal: false });
+  ok(
+    movieThreeRes.status === 400 && /영화는 최대 2회까지만 신청할 수 있습니다/.test(movieThreeRes.body.error || ''),
+    '영화 3회(1/26·1/29·2/2) → 400',
+    movieThreeRes.status + ' ' + movieThreeRes.body.error
+  );
+  const afterMovie = await call('POST', { action: 'me' });
+  ok(afterMovie.status === 200 && afterMovie.body.data.selectedIds.length === 0, '영화 규칙 점검 후 교사 신청 내역 무변동', afterMovie.body.data ? afterMovie.body.data.selectedIds.length + '건' : '-');
+
   console.log('\n[9] 임시 계정으로 저장 경로 확인 (끝나면 삭제)');
   try {
     await sbDeleteRegistrations(TEST_EMAIL);

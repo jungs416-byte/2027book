@@ -1097,9 +1097,8 @@
             if (o.kind === 'movie') {
                 if (ex.some(x => x.kind === 'movie' && x.date === o.date))
                     return '영화는 하루에 1회만 신청할 수 있어요.';
-                const w = o.date < '2027-02-01' ? 1 : 2;
-                if (ex.filter(x => x.kind === 'movie' && (x.date < '2027-02-01' ? 1 : 2) === w).length >= 2)
-                    return '영화는 한 주에 2회까지예요.'
+                if (ex.filter(x => x.kind === 'movie').length >= 2)
+                    return '영화는 최대 2회까지만 신청할 수 있습니다.';
             }
             if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 7)
                 return '8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.';
@@ -1149,6 +1148,10 @@
                 is.push('마네는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
             if (mn.length > 4)
                 is.push('마네는 2주 동안 4회까지예요.');
+            if (new Set(mv.map(o => o.date)).size < mv.length)
+                is.push('영화는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
+            if (mv.length > 2)
+                is.push('영화는 최대 2회까지만 신청할 수 있습니다.');
             if (el.length < elNeed)
                 is.push(`선택수업 ${elNeed - el.length}개를 더 골라 주세요. (${el.length}/${elNeed})`);
             const miss = days.filter(d => dayMissing(d) > 0).length;
@@ -1171,7 +1174,7 @@
             const v = check();
             $('meName').textContent = user.name;
             const elNeed = days.filter(d => d.elective).length || 5;
-            $('stats').innerHTML = stat('독서(시간)', v.hrs, 13, 'var(--readingc)') + stat('선택수업', v.el, elNeed, 'var(--electivec)') + stat('마네', v.mn, 4, 'var(--manec)') + stat('영화', v.mv, 3, 'var(--moviec)');
+            $('stats').innerHTML = stat('독서(시간)', v.hrs, 13, 'var(--readingc)') + stat('선택수업', v.el, elNeed, 'var(--electivec)') + stat('마네', v.mn, 4, 'var(--manec)') + stat('영화', v.mv, 2, 'var(--moviec)');
             $('tabs').innerHTML = days.map((d, i) => `<button class="tab${i === cur ? ' act' : ''}${dayMissing(d) === 0 ? ' done' : ''}" data-i="${i}"><small>${d.label.split(' ').pop().slice(0, 1)}</small><b>${md(d.date)}</b></button>`).join('');
             const d = days[cur],
                 m = dayMissing(d);
@@ -1255,7 +1258,7 @@
                     }
                     const m = limitMsg(key, o);
                     if (m) {
-                        if (o.course_key === 'bible_gwang' || o.course_key === 'soyoung')
+                        if (o.course_key === 'bible_gwang' || o.course_key === 'soyoung' || o.kind === 'movie')
                             showWarn(m);
                         else
                             toast(m, 1);

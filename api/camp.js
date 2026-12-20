@@ -295,11 +295,8 @@ function validateSchedule(ids, byId, email, strict) {
   if (new Set(movies.map((o) => o.date)).size !== movies.length) {
     throw new ApiError(400, '영화는 하루 1회까지입니다.');
   }
-  if (movies.filter((o) => o.date >= '2027-01-25' && o.date <= '2027-01-29').length > 2) {
-    throw new ApiError(400, '영화는 한 주에 2회까지 신청 가능합니다.');
-  }
-  if (movies.filter((o) => o.date >= '2027-02-01' && o.date <= '2027-02-04').length > 2) {
-    throw new ApiError(400, '영화는 한 주에 2회까지 신청 가능합니다.');
+  if (movies.length > 2) {
+    throw new ApiError(400, '영화는 최대 2회까지만 신청할 수 있습니다.');
   }
 
   const manes = rows.filter((o) => o.kind === 'mane');
