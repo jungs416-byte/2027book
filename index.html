@@ -1102,12 +1102,12 @@
                     return '영화는 한 주에 2회까지예요.'
             }
             if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 7)
-                return '8소영반은 최대 7시간까지만 신청할 수 있습니다.';
+                return '8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.';
             if (o.course_key === 'bible_gwang') {
                 if (ex.some(x => x.course_key === 'bible_gwang' && x.date === o.date))
                     return '시읽기는 하루에 1번만 신청할 수 있습니다.';
                 if (ex.filter(x => x.course_key === 'bible_gwang').length >= 4)
-                    return '9서광 시읽기는 최대 4회까지만 선택할 수 있습니다.';
+                    return '9광이반 시읽기는 최대 4회까지만 선택할 수 있습니다.';
             }
             return ''
         }
@@ -1144,7 +1144,7 @@
                     is.push(`${md(d.date)} 책읽기를 1시간 이상 선택해 주세요.`)
             });
             if (rows.filter(o => o.course_key === 'soyoung').length > 7)
-                is.push('8소영반은 최대 7시간까지만 신청할 수 있습니다.');
+                is.push('8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.');
             if (new Set(mn.map(o => o.date)).size < mn.length)
                 is.push('마네는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
             if (mn.length > 4)
@@ -1202,7 +1202,7 @@
                     os = offers.filter(o => o.date === d.date && o.period === p && o.kind !== 'elective' && allowed(o));
                 if (!os.length)
                     continue;
-                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9서광' : o.room,kt = o.course_key === 'bible_gwang' ? '시읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}${full ? ' full' : ''}" data-id="${esc(o.id)}"><span class="kt">${kt}</span><b>${esc(t)}</b><small class="seat">${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
+                h += `<div class="row"><div class="pn">${p}</div><div class="rb"><div class="opts">${os.map(o => {const on = sel === o.id,s = seats.get(o.id),full = s && s.remaining <= 0 && !on,t = o.kind === 'movie' ? `${o.period}–${o.period + o.span_periods - 1}교시 상영` : o.kind === 'mane' ? '마리오네뜨' : o.course_key === 'bible_gwang' ? '9광이반' : o.room,kt = o.course_key === 'bible_gwang' ? '시읽기' : KN[o.kind],cls = o.course_key === 'bible_gwang' ? 'special' : o.kind;return `<button class="opt k-${cls}${on ? ' on' : ''}${full ? ' full' : ''}" data-id="${esc(o.id)}"><span class="kt">${kt}</span><b>${esc(t)}</b><small class="seat">${s ? (full ? '마감' : '남은 자리 ' + s.remaining) : (o.capacity ? '정원 ' + o.capacity : '')}</small></button>`}).join('')}</div></div></div>`
             }
             $('day').innerHTML = h;
             $('prev').disabled = cur === 0;
@@ -1378,7 +1378,7 @@
                         const sp = o.span_periods || 1;
                         for (let n = 1; n < sp; n++)
                             sk.add(slot(d.date, p + n));
-                        h += `<td class="k-${o.course_key === 'bible_gwang' ? 'special' : o.kind}" rowspan="${sp}"><b>${o.course_key === 'bible_gwang' ? '시읽기' : o.kind === 'elective' ? esc(o.course_label) : KN[o.kind]}</b>${o.course_key === 'bible_gwang' ? '<br>9서광' : o.kind === 'reading' || o.kind === 'bible' || o.kind === 'mane' ? '<br>' + esc(o.room) : o.kind === 'elective' ? '<br>' + esc(o.instructor) : ''}</td>`
+                        h += `<td class="k-${o.course_key === 'bible_gwang' ? 'special' : o.kind}" rowspan="${sp}"><b>${o.course_key === 'bible_gwang' ? '시읽기' : o.kind === 'elective' ? esc(o.course_label) : KN[o.kind]}</b>${o.course_key === 'bible_gwang' ? '<br>9광이반' : o.kind === 'reading' || o.kind === 'bible' || o.kind === 'mane' ? '<br>' + esc(o.room) : o.kind === 'elective' ? '<br>' + esc(o.instructor) : ''}</td>`
                     });
                     h += '</tr>'
                 }

@@ -140,7 +140,21 @@ function call(method, body, opts) {
     off = d.offerings;
     console.log('     user:', d.user.name, d.user.email, d.user.role);
     console.log('     offerings:', d.offerings.length, '/ selected:', d.selectedIds.length, '/ seats:', Object.keys(d.seatInfo).length, '/ isFinal:', d.isFinal);
-    ok(d.offerings.length > 100, '수업 목록 로드(184건 기대)', d.offerings.length + '건');
+    ok(d.offerings.length === 163, '수업 목록 로드(163건 기대: 184−과학실 21)', d.offerings.length + '건');
+    ok(!d.offerings.some((o) => o.course_key === 'room_hyunseung' || o.room === '과학실'), '과학실(6 현승반) 수업 없음');
+    const soyoungAll = d.offerings.filter((o) => o.course_key === 'soyoung');
+    ok(
+      soyoungAll.length === 21 && soyoungAll.every((o) => o.capacity === 20 && o.course_label === '8 소영현승반' && o.room === '8 소영현승반'),
+      '8 소영현승반 21개·정원 20·이름 반영',
+      soyoungAll.length + '개 / ' + (soyoungAll[0] && soyoungAll[0].course_label)
+    );
+    const readingKeys14 = ['room_hyunju', 'room_somin', 'room_eunhye', 'bible_yunju', 'bible_gwang'];
+    const cap14 = d.offerings.filter((o) => readingKeys14.includes(o.course_key));
+    ok(
+      cap14.length === 105 && cap14.every((o) => o.capacity === 14 && d.seatInfo[o.id] && d.seatInfo[o.id].remaining === 14),
+      '나머지 책읽기·성경읽기·시읽기 105개 정원 14',
+      cap14.length + '개 / ' + [...new Set(cap14.map((o) => o.capacity))].join(',')
+    );
     const sample = d.offerings.find((o) => o.kind === 'elective');
     ok(sample && sample.capacity === 16, '선택수업 정원 16 매핑', sample && String(sample.capacity));
     const electives = d.offerings.filter((o) => o.kind === 'elective');
@@ -168,7 +182,7 @@ function call(method, body, opts) {
     const gwang = d.offerings.find((o) => o.course_key === 'bible_gwang');
     ok(seungjae && seungjae.course_label === '상식파괴-너의 생각을 바꿔 줄 과학도서', '이승재 선택수업 과목명', seungjae && seungjae.course_label);
     ok(yunju && yunju.course_label === '중학생이 되어 다시 보는 그림책', '이윤주 선택수업 과목명', yunju && yunju.course_label);
-    ok(gwang && /시읽기/.test(gwang.course_label), '9서광 과목명 시읽기', gwang && gwang.course_label);
+    ok(gwang && gwang.course_label === '9광이반 시읽기' && gwang.room === '9광이반' && gwang.capacity === 14, '9광이반 과목명·교실·정원', gwang && gwang.course_label + ' / ' + gwang.room + ' / ' + gwang.capacity);
   }
 
   const idOf = (date, period, key) => {
@@ -216,7 +230,9 @@ function call(method, body, opts) {
   ok(teacherOnly.status === 200 && teacherOnly.body.ok, '교사 출석부 조회', 'classes ' + (teacherOnly.body.data ? teacherOnly.body.data.classes.length : '-'));
   if (teacherOnly.body.ok) {
     const gwangCls = teacherOnly.body.data.classes.find((c) => /bible_gwang/.test(String(c.id)));
-    ok(!gwangCls || gwangCls.courseLabel === '9서광 시읽기', '출석부 9서광 반 이름', gwangCls && gwangCls.courseLabel);
+    ok(!gwangCls || gwangCls.courseLabel === '9광이반 시읽기', '출석부 9광이반 반 이름', gwangCls && gwangCls.courseLabel);
+    const soyoungCls = teacherOnly.body.data.classes.find((c) => /soyoung/.test(String(c.id)));
+    ok(!soyoungCls || (soyoungCls.courseLabel === '8 소영현승반' && soyoungCls.room === '8 소영현승반' && soyoungCls.capacity === 20), '출석부 8 소영현승반 이름·교실·정원', soyoungCls && soyoungCls.courseLabel + ' / ' + soyoungCls.room + ' / ' + soyoungCls.capacity);
   }
 
   fakeUser = { id: 'y', email: 'student@miraldure.com', user_metadata: { full_name: '학생' } };
@@ -235,7 +251,7 @@ function call(method, body, opts) {
     ['2027-01-29', 2, 'bible_yunju'],
     ['2027-02-01', 1, 'room_somin'],
     ['2027-02-01', 2, 'bible_gwang'],
-    ['2027-02-02', 1, 'room_hyunseung'],
+    ['2027-02-02', 1, 'room_hyunju'],
     ['2027-02-02', 2, 'soyoung'],
     ['2027-02-04', 1, 'room_hyunju'],
     ['2027-02-04', 2, 'bible_yunju']
@@ -257,7 +273,7 @@ function call(method, body, opts) {
     ['2027-01-29', 2, 'bible_yunju'],
     ['2027-02-01', 1, 'room_somin'],
     ['2027-02-01', 2, 'bible_gwang'],
-    ['2027-02-02', 1, 'room_hyunseung'],
+    ['2027-02-02', 1, 'room_hyunju'],
     ['2027-02-02', 2, 'soyoung'],
     ['2027-02-04', 1, 'room_hyunju']
   ]);
@@ -268,7 +284,7 @@ function call(method, body, opts) {
     twelveRes.status + ' ' + twelveRes.body.error
   );
 
-  console.log('\n[7] 8소영반 7시간 상한');
+  console.log('\n[7] 8 소영현승반 7시간 상한');
   const soyoung8 = pick([
     ['2027-01-26', 1, 'soyoung'],
     ['2027-01-26', 2, 'soyoung'],
@@ -279,11 +295,11 @@ function call(method, body, opts) {
     ['2027-01-28', 3, 'soyoung'],
     ['2027-01-29', 1, 'soyoung']
   ]);
-  ok(missing(soyoung8) === 0, '8소영반 수업 ID 8개 확보', missing(soyoung8) + '건 누락');
+  ok(missing(soyoung8) === 0, '8 소영현승반 수업 ID 8개 확보', missing(soyoung8) + '건 누락');
   const overCap = await call('POST', { action: 'save', offeringIds: soyoung8, isFinal: false });
   ok(
-    overCap.status === 400 && /8소영반은 최대 7시간까지만/.test(overCap.body.error || ''),
-    '8소영반 8시간 → 400',
+    overCap.status === 400 && /8 소영현승반은 최대 7시간까지만/.test(overCap.body.error || ''),
+    '8 소영현승반 8시간 → 400',
     overCap.status + ' ' + overCap.body.error
   );
 
@@ -294,8 +310,8 @@ function call(method, body, opts) {
     isFinal: false
   });
   ok(
-    cap7.status === 400 && !/8소영반/.test(cap7.body.error || '') && /선택수업/.test(cap7.body.error || ''),
-    '8소영반 7시간은 통과(선택수업 규칙에서 걸림)',
+    cap7.status === 400 && !/8 소영현승반/.test(cap7.body.error || '') && /선택수업/.test(cap7.body.error || ''),
+    '8 소영현승반 7시간은 통과(선택수업 규칙에서 걸림)',
     cap7.status + ' ' + cap7.body.error
   );
 
@@ -320,7 +336,7 @@ function call(method, body, opts) {
   ]);
   const gwangFiveRes = await call('POST', { action: 'save', offeringIds: gwangFive, isFinal: false });
   ok(
-    gwangFiveRes.status === 400 && /9서광 시읽기는 최대 4회/.test(gwangFiveRes.body.error || ''),
+    gwangFiveRes.status === 400 && /9광이반 시읽기는 최대 4회/.test(gwangFiveRes.body.error || ''),
     '시읽기 5회 → 400',
     gwangFiveRes.status + ' ' + gwangFiveRes.body.error
   );
@@ -330,7 +346,7 @@ function call(method, body, opts) {
     await sbDeleteRegistrations(TEST_EMAIL);
     fakeUser = { id: 'rule-check', email: TEST_EMAIL, user_metadata: { full_name: '규칙점검' } };
     const saved7 = await call('POST', { action: 'save', offeringIds: soyoung7, isFinal: false });
-    ok(saved7.status === 200 && saved7.body.ok, '8소영반 7시간 임시 저장 → 200', saved7.status + ' ' + (saved7.body.error || ''));
+    ok(saved7.status === 200 && saved7.body.ok, '8 소영현승반 7시간 임시 저장 → 200', saved7.status + ' ' + (saved7.body.error || ''));
   } finally {
     const delStatus = await sbDeleteRegistrations(TEST_EMAIL);
     const left = await sbCountRegistrations(TEST_EMAIL);
