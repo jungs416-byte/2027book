@@ -283,7 +283,7 @@ function validateSchedule(ids, byId, email, strict) {
     throw new ApiError(400, '신청일마다 책읽기를 1시간 이상 선택해야 합니다.');
   }
   if (reading.filter((o) => o.course_key === 'soyoung').length > 7) {
-    throw new ApiError(400, '8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.');
+    throw new ApiError(400, '8소영승현반은 최대 7시간까지만 신청할 수 있습니다.');
   }
   const spReading = rows.filter((o) => o.course_key === 'bible_gwang');
   if (new Set(spReading.map((o) => o.date)).size !== spReading.length) {

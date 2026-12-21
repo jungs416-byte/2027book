@@ -1101,7 +1101,7 @@
                     return '영화는 최대 2회까지만 신청할 수 있습니다.';
             }
             if (o.course_key === 'soyoung' && ex.filter(x => x.course_key === 'soyoung').length >= 7)
-                return '8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.';
+                return '8소영승현반은 최대 7시간까지만 신청할 수 있습니다.';
             if (o.course_key === 'bible_gwang') {
                 if (ex.some(x => x.course_key === 'bible_gwang' && x.date === o.date))
                     return '시읽기는 하루에 1번만 신청할 수 있습니다.';
@@ -1143,7 +1143,7 @@
                     is.push(`${md(d.date)} 책읽기를 1시간 이상 선택해 주세요.`)
             });
             if (rows.filter(o => o.course_key === 'soyoung').length > 7)
-                is.push('8 소영현승반은 최대 7시간까지만 신청할 수 있습니다.');
+                is.push('8소영승현반은 최대 7시간까지만 신청할 수 있습니다.');
             if (new Set(mn.map(o => o.date)).size < mn.length)
                 is.push('마네는 하루에 1회만 신청할 수 있어요. 겹친 날을 고쳐 주세요.');
             if (mn.length > 4)
