@@ -819,6 +819,11 @@
         print-color-adjust: exact
     }
 
+    @page {
+        size: A4 portrait;
+        margin: 10mm
+    }
+
     @media print {
         body > *:not(#modal) {
             display:none !important
@@ -834,11 +839,77 @@
         .box {
             max-height: none;
             overflow: visible;
-            width:100%
+            width:100%;
+            background:#fff
+        }
+
+        .mh {
+            position: static
+        }
+
+        body {
+            background: #fff;
+            padding-bottom: 0
         }
 
         .noprint {
             display: none !important
+        }
+
+        /* 학생 시간표(#modal.ttm): 2주 표를 A4 1장에 */
+        #modal.ttm .mh {
+            padding: 0 0 5px;
+            border-bottom: 1px solid var(--line)
+        }
+
+        #modal.ttm .mh h2 {
+            font-size: 12pt
+        }
+
+        #modal.ttm .mc {
+            padding: 0
+        }
+
+        #modal.ttm .mc > p {
+            margin: 0 0 5px !important;
+            font-size: 9pt
+        }
+
+        #modal.ttm .wk {
+            margin: 0 0 8px;
+            break-inside: avoid;
+            page-break-inside: avoid
+        }
+
+        #modal.ttm .wk:last-child {
+            margin-bottom: 0
+        }
+
+        #modal.ttm .wk h3 {
+            margin: 0 0 3px;
+            font-size: 9.5pt
+        }
+
+        #modal.ttm .tw {
+            overflow: visible;
+            border-radius: 0
+        }
+
+        #modal.ttm table {
+            min-width: 0
+        }
+
+        #modal.ttm th,
+        #modal.ttm td {
+            height: 44px;
+            padding: 3px 3px;
+            font-size: 9.5pt;
+            line-height: 1.25
+        }
+
+        #modal.ttm th.pn2 {
+            width: 34px;
+            white-space: nowrap
         }
     }
 
@@ -1392,6 +1463,7 @@
         function modal(t, h) {
             $('mt').textContent = t;
             $('mc').innerHTML = h;
+            $('modal').classList.toggle('ttm', h.includes('class="wk"'));
             $('modal').classList.remove('hide')
         }
         $('pv').onclick = () => modal('시간표 미리보기', tt(ids(), user.name, `독서 ${check().hrs}시간`));
