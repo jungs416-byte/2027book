@@ -148,19 +148,37 @@ function call(method, body, opts) {
       '8소영승현반 21개·정원 20·이름 반영',
       soyoungAll.length + '개 / ' + (soyoungAll[0] && soyoungAll[0].course_label)
     );
-    const readingKeys14 = ['room_hyunju', 'room_somin', 'room_eunhye', 'bible_yunju', 'bible_gwang'];
-    const cap14 = d.offerings.filter((o) => readingKeys14.includes(o.course_key));
+    // 2026-12-23 정원 축소: 정원 14였던 5개 과목 105행 중 신청 12명 이하 → 12, 13명(1/28 2교시 6 현주반) → 13, 14명 찬 19행 → 14 유지
+    const readingKeys = ['room_hyunju', 'room_somin', 'room_eunhye', 'bible_yunju', 'bible_gwang'];
+    const readingRows = d.offerings.filter((o) => readingKeys.includes(o.course_key));
+    const readingCapCount = (c) => readingRows.filter((o) => o.capacity === c).length;
     ok(
-      cap14.length === 105 &&
-        cap14.every(
+      readingRows.length === 105 &&
+        readingRows.every(
           (o) =>
-            o.capacity === 14 &&
+            [12, 13, 14].includes(o.capacity) &&
             d.seatInfo[o.id] &&
-            d.seatInfo[o.id].capacity === 14 &&
-            d.seatInfo[o.id].remaining === Math.max(14 - d.seatInfo[o.id].current_count, 0)
+            d.seatInfo[o.id].capacity === o.capacity &&
+            d.seatInfo[o.id].remaining === Math.max(o.capacity - d.seatInfo[o.id].current_count, 0)
         ),
-      '나머지 책읽기·성경읽기·시읽기 105개 정원 14 (남은 자리 = 14 − 신청 인원)',
-      cap14.length + '개 / ' + [...new Set(cap14.map((o) => o.capacity))].join(',')
+      '책읽기·성경읽기·시읽기 105개 정원 12/13/14 (남은 자리 = 정원 − 신청 인원)',
+      readingRows.length + '개 / ' + [...new Set(readingRows.map((o) => o.capacity))].sort().join(',')
+    );
+    ok(
+      readingCapCount(12) === 85 && readingCapCount(13) === 1 && readingCapCount(14) === 19,
+      '정원 12 · 85개, 정원 13 · 1개, 정원 14 · 19개',
+      '12:' + readingCapCount(12) + ' / 13:' + readingCapCount(13) + ' / 14:' + readingCapCount(14)
+    );
+    const cap13 = readingRows.filter((o) => o.capacity === 13);
+    ok(
+      cap13.length === 1 && cap13[0].id === '2027-01-28|2|reading|room_hyunju' && cap13[0].course_key === 'room_hyunju',
+      '정원 13으로 마감한 반 = 1/28 2교시 6 현주반',
+      cap13.map((o) => o.id).join(',')
+    );
+    ok(
+      readingRows.every((o) => d.seatInfo[o.id].current_count <= o.capacity),
+      '정원보다 신청 인원이 많은 반 없음(remaining < 0 없음)',
+      readingRows.filter((o) => d.seatInfo[o.id].current_count > o.capacity).map((o) => o.id).join(',') || '이상 없음'
     );
     const manes = d.offerings.filter((o) => o.kind === 'mane');
     ok(
@@ -202,7 +220,7 @@ function call(method, body, opts) {
     const gwang = d.offerings.find((o) => o.course_key === 'bible_gwang');
     ok(seungjae && seungjae.course_label === '상식파괴-너의 생각을 바꿔 줄 과학도서', '이승재 선택수업 과목명', seungjae && seungjae.course_label);
     ok(yunju && yunju.course_label === '중학생이 되어 다시 보는 그림책', '이윤주 선택수업 과목명', yunju && yunju.course_label);
-    ok(gwang && gwang.course_label === '9광이반 시읽기' && gwang.room === '9광이반' && gwang.capacity === 14, '9광이반 과목명·교실·정원', gwang && gwang.course_label + ' / ' + gwang.room + ' / ' + gwang.capacity);
+    ok(gwang && gwang.course_label === '9광이반 시읽기' && gwang.room === '9광이반' && gwang.capacity === 12, '9광이반 과목명·교실·정원', gwang && gwang.course_label + ' / ' + gwang.room + ' / ' + gwang.capacity);
   }
 
   const idOf = (date, period, key) => {
