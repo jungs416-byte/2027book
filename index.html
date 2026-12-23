@@ -613,15 +613,45 @@
         color: #ffffffcc
     }
 
-    .hsum {
-        margin-top: 12px;
-        font-size: .86rem;
-        color: var(--mut);
-        font-weight: 600
+    .hchips.hstatus {
+        margin-top: 5px
     }
 
-    .hsum b {
-        color: var(--ink)
+    .hchip.sc {
+        background: #fff;
+        border: 1.5px solid var(--line);
+        color: var(--ink);
+        padding: 7px 12px
+    }
+
+    .hchip.sc.on {
+        background: var(--g);
+        border-color: var(--g);
+        color: #fff
+    }
+
+    .hchip.sc.fin.on {
+        background: #1f7a45;
+        border-color: #1f7a45
+    }
+
+    .hchip.sc.draft.on {
+        background: #c99a06;
+        border-color: #c99a06;
+        color: #1f2a26
+    }
+
+    .hchip.sc.none.on {
+        background: #4b5b55;
+        border-color: #4b5b55
+    }
+
+    .hchip.sc.on small {
+        color: #ffffffd9
+    }
+
+    .hchip.sc.draft.on small {
+        color: #1f2a26
     }
 
     .hrow {
@@ -1103,7 +1133,8 @@
                 </div>
                 <label>담임 반</label>
                 <div class="hchips" id="hChips"></div>
-                <div class="hsum" id="hSum"></div>
+                <label>신청 상태 <span style="font-weight:500;color:var(--mut)">누르면 그 상태만 보기 · 다시 누르면 전체</span></label>
+                <div class="hchips hstatus" id="hSum"></div>
                 <button class="btn p" id="hPrint" style="width:100%;margin-top:10px">선택 반 시간표 일괄 인쇄</button>
                 <div id="hList"></div>
             </div>
@@ -1195,7 +1226,8 @@
             matches = [],
             hStudents = [],
             hLoading = false,
-            hFilter = '전체';
+            hFilter = '전체',
+            hStatus = '전체';
 
         /* ---------- 서버 API ---------- */
         async function api(action, payload) {
@@ -1729,8 +1761,19 @@
 
         /* ---------- 담임 반별 학생 보기 ---------- */
         const HOMEROOMS = ['6현승반', '6현주반', '7소민반', '7은혜반', '8소영반', '8승현반'];
-        function hFiltered() {
+        const HSTATUS = ['전체', '최종 접수', '작성 중', '미신청'];
+        const HSCLS = {
+            '전체': 'all',
+            '최종 접수': 'fin',
+            '작성 중': 'draft',
+            '미신청': 'none'
+        };
+        function hBase() {
             return hStudents.filter(s => hFilter === '전체' || s.homeroom === hFilter)
+        }
+        function hFiltered() {
+            const base = hBase();
+            return hStatus === '전체' ? base : base.filter(s => s.status === hStatus)
         }
         function hSub(s) {
             return `${s.homeroom}${s.submittedAt ? ' · ' + s.submittedAt : ''}`
@@ -1744,17 +1787,23 @@
                 chips.push('미분류');
             $('hChips').innerHTML = chips.map(h => {
                 const n = h === '전체' ? hStudents.length : hStudents.filter(s => s.homeroom === h).length;
-                return `<button class="hchip${hFilter === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}<small>${n}</small></button>`
+                return `<button class="hchip${hFilter === h ? ' on' : ''}" data-h="${esc(h)}" aria-pressed="${hFilter === h}">${esc(h)}<small>${n}</small></button>`
             }).join('');
-            const list = hFiltered(),
-                fin = list.filter(s => s.status === '최종 접수').length,
-                draft = list.filter(s => s.status === '작성 중').length,
-                none = list.length - fin - draft;
-            $('hSum').innerHTML = `전체 <b>${list.length}</b>명 · 최종 접수 <b>${fin}</b> · 작성 중 <b>${draft}</b> · 미신청 <b>${none}</b>`;
+            const base = hBase(),
+                fin = base.filter(s => s.status === '최종 접수').length,
+                draft = base.filter(s => s.status === '작성 중').length,
+                cnt = {
+                    '전체': base.length,
+                    '최종 접수': fin,
+                    '작성 중': draft,
+                    '미신청': base.length - fin - draft
+                };
+            $('hSum').innerHTML = HSTATUS.map(st => `<button class="hchip sc ${HSCLS[st]}${hStatus === st ? ' on' : ''}" data-st="${esc(st)}" aria-pressed="${hStatus === st}">${esc(st)}<small>${cnt[st]}명</small></button>`).join('');
+            const list = hFiltered();
             $('hList').innerHTML = list.length ? list.map(s => {
                 const i = hStudents.indexOf(s), cls = s.status === '최종 접수' ? 'fin' : s.status === '작성 중' ? 'draft' : 'none';
                 return `<div class="hrow"><span class="hn">${esc(s.name)}</span><span class="hb">${esc(s.homeroom)}</span><span class="hs ${cls}">${esc(s.status)}</span>${s.status === '미신청' ? '<button class="btn ghost" tabindex="-1">보기</button>' : `<button class="btn" data-hs="${i}">보기</button>`}</div>`
-            }).join('') : '<p style="margin:10px 0 0;color:#62736d;font-size:.88rem">이 반에 학생이 없습니다.</p>';
+            }).join('') : `<p style="margin:10px 0 0;color:#62736d;font-size:.88rem">${esc(base.length ? (hFilter === '전체' ? `${hStatus} 학생이 없습니다.` : `${hFilter}에 ${hStatus} 학생이 없습니다.`) : '이 반에 학생이 없습니다.')}</p>`;
             $('hPrint').disabled = !fin;
             $('hPrint').textContent = fin ? `선택 반 시간표 일괄 인쇄 (최종 접수 ${fin}명)` : '선택 반 시간표 일괄 인쇄'
         }
@@ -1785,6 +1834,14 @@
                 renderHomeroom()
             }
         });
+        $('hSum').addEventListener('click', e => {
+            const b = e.target.closest('[data-st]');
+            if (!b)
+                return;
+            const st = b.dataset.st;
+            hStatus = st !== '전체' && hStatus === st ? '전체' : st;
+            renderHomeroom()
+        });
         $('hList').addEventListener('click', e => {
             const b = e.target.closest('[data-hs]');
             if (!b)
@@ -1794,7 +1851,7 @@
                 modal('학생 시간표', tt(s.offeringIds, s.name, hSub(s)))
         });
         $('hPrint').onclick = () => {
-            const list = hFiltered().filter(s => s.status === '최종 접수');
+            const list = hBase().filter(s => s.status === '최종 접수');
             if (!list.length)
                 return toast('최종 접수한 학생이 없어요.', 1);
             modal(`${hFilter} 시간표 일괄 인쇄 · ${list.length}명`, list.map(s => `<div class="ttpage">${tt(s.offeringIds, s.name, hSub(s))}</div>`).join(''));
