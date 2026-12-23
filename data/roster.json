@@ -1,0 +1,486 @@
+{
+  "source": "2026중등주소록 전체 6개 반(6현승·6현주·7소민·7은혜·8소영·8승현) 이름·반만",
+  "updatedAt": "2026-12-23",
+  "students": [
+    {
+      "name": "고기범",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "김루하",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "김하율",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "노지솔",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "박민하",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "박찬",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "유형원",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "이수아",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "이온유",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "조은재",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "최현준",
+      "grade": "6",
+      "homeroom": "6현승반",
+      "teacher": "현승"
+    },
+    {
+      "name": "김주호",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "나경율",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "명유은",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "백하진",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "안재준",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "이다인",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "이예성",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "조서영",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "조하음",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "조한샘",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "최다함",
+      "grade": "6",
+      "homeroom": "6현주반",
+      "teacher": "현주"
+    },
+    {
+      "name": "강예람",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "강하라",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "고은율",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "구다은",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "권예서",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "김지성",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "남궁율",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "박이삭",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "심율희",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "양희민",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "이도",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "이은율",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "이은율",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "차은우",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "최지원",
+      "grade": "7",
+      "homeroom": "7소민반",
+      "teacher": "소민"
+    },
+    {
+      "name": "고선율",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "구하윤",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김나무",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김영환",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김유준",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김준서",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김하진",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "손단율",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "정솔리",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "정희율",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "차선우",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "채지원",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "천예담",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "허윤서",
+      "grade": "7",
+      "homeroom": "7은혜반",
+      "teacher": "은혜"
+    },
+    {
+      "name": "김수린",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "김하은",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "박준영",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "백하율",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "서봉건",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "소이준",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "송하성",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "유기준",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "윤하경",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "이강율",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "이다율",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "이예원",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "차준혁",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "최윤주",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "한시온",
+      "grade": "8",
+      "homeroom": "8소영반",
+      "teacher": "소영"
+    },
+    {
+      "name": "고서현",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "김하림",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "나경찬",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "박지훈",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "박주해",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "심서호",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "이룩",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "이하랑",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "장하준",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "정지유",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "진시온",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "최태영",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "최하윤",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    },
+    {
+      "name": "한지민",
+      "grade": "8",
+      "homeroom": "8승현반",
+      "teacher": "승현"
+    }
+  ]
+}

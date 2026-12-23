@@ -18,6 +18,10 @@ const ALLOWED_DOMAINS = String(process.env.ALLOWED_EMAIL_DOMAINS || 'miraldure.c
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
+// 담임 반별 학생 명단: 2026중등주소록 전체의 6·7·8학년 6개 반에서 이름·반만 추려 둔 정적 파일
+// (학부모·연락처·성별·주소 등 개인정보 없음)
+const ROSTER = require('../data/roster.json');
+const ROSTER_STUDENTS = Array.isArray(ROSTER && ROSTER.students) ? ROSTER.students : [];
 
 /* ---------------------------------------------------------------
  * 일정 상수 (Apps Script v14 Code.gs 와 동일)
@@ -385,6 +389,50 @@ async function actionStudentSchedules(user, body) {
   };
 }
 
+async function actionHomeroomStudents(user) {
+  requireTeacher(user);
+  const [rows, allApps] = await Promise.all([getClassRows(), getApplications()]);
+  const validIds = new Set(rows.map((r) => String(r.id)));
+  const studentApps = allApps.filter((a) => a.role === 'student');
+
+  const byName = new Map();
+  studentApps.forEach((a) => {
+    const key = normalizeName(a.name);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(a);
+  });
+  const used = new Set();
+  // 같은 이름이 여러 행(예: 7소민반 '이은율' 두 명)일 수 있어, 아직 쓰지 않은 신청 행을 하나씩 짝지어 준다.
+  const takeApp = (key) => {
+    const list = (byName.get(key) || []).filter((a) => !used.has(a));
+    if (!list.length) return null;
+    const app = list.filter((a) => a.isFinal).pop() || list[list.length - 1];
+    used.add(app);
+    return app;
+  };
+  const toItem = (name, grade, homeroom, teacher, app) => ({
+    name,
+    grade,
+    homeroom,
+    teacher,
+    status: app ? (app.isFinal ? '최종 접수' : '작성 중') : '미신청',
+    submittedAt: app && app.submittedAt ? formatKst(app.submittedAt) : '',
+    email: app ? app.email : '',
+    offeringIds: app ? app.offeringIds.filter((id) => validIds.has(id)) : []
+  });
+
+  const students = ROSTER_STUDENTS.map((r) =>
+    toItem(r.name, String(r.grade || ''), r.homeroom, r.teacher || '', takeApp(normalizeName(r.name)))
+  );
+  // 명단에 없는 학생 신청(전학·오타 등)도 미분류로 남겨 아무도 숨지 않게 한다.
+  studentApps.forEach((a) => {
+    if (used.has(a)) return;
+    used.add(a);
+    students.push(toItem(a.name, '', '미분류', '', a));
+  });
+  return { students };
+}
+
 async function actionAttendance(user, body) {
   requireTeacher(user);
   const date = String(body.date || '');
@@ -487,6 +535,9 @@ module.exports = async function handler(req, res) {
         break;
       case 'attendance':
         data = await actionAttendance(user, body);
+        break;
+      case 'homeroomStudents':
+        data = await actionHomeroomStudents(user);
         break;
       default:
         throw new ApiError(400, '알 수 없는 요청입니다.');

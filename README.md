@@ -23,9 +23,12 @@
 ```
 index.html            수강신청 화면 (정적 파일, v14 UI 그대로 + 로그인 화면)
 api/camp.js           서버리스 API (Node, CommonJS)
+data/roster.json      담임 반별 명단 (6현승·6현주·7소민·7은혜·8소영·8승현 6개 반, 이름·학년·반·담임만 — 개인정보 없음)
 test/local-api-test.js  로컬 API 점검 스크립트
 package.json
 ```
+
+`data/roster.json` 은 「2026중등주소록 전체」의 6·7·8학년 6개 반 시트에서 이름·반만 추출한 정적 명단입니다(80명). 9학년 시트는 이번 수강신청 대상이 아니라 포함하지 않았습니다. 명단이 바뀌면 이 파일의 `students` 배열만 고치면 됩니다.
 
 ### API (`POST /api/camp`)
 
@@ -36,6 +39,7 @@ package.json
 | `save` | 신청 저장/최종 제출 (`offeringIds`, `isFinal`) |
 | `studentSchedules` | (교사) 학생 이름으로 최종 제출 시간표 조회 |
 | `attendance` | (교사) 날짜·교시별 반 목록과 학생 명단 |
+| `homeroomStudents` | (교사) 담임 반별 학생 전체 명단과 신청 상태(최종 접수/작성 중/미신청) |
 
 `GET /api/camp` 는 브라우저가 쓰는 공개 설정(Supabase URL, publishable key, 일정)만 돌려줍니다.
 

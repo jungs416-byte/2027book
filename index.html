@@ -582,6 +582,109 @@
         font-size: .88rem
     }
 
+    .hchips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px
+    }
+
+    .hchip {
+        padding: 8px 12px;
+        border-radius: 99px;
+        background: #e6efeb;
+        color: #21433a;
+        font-weight: 700;
+        font-size: .85rem
+    }
+
+    .hchip small {
+        margin-left: 3px;
+        color: var(--mut);
+        font-weight: 600
+    }
+
+    .hchip.on {
+        background: var(--g);
+        color: #fff
+    }
+
+    .hchip.on small {
+        color: #ffffffcc
+    }
+
+    .hsum {
+        margin-top: 12px;
+        font-size: .86rem;
+        color: var(--mut);
+        font-weight: 600
+    }
+
+    .hsum b {
+        color: var(--ink)
+    }
+
+    .hrow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 8px 12px;
+        margin-top: 7px;
+        font-size: .9rem
+    }
+
+    .hrow .hn {
+        font-weight: 700;
+        min-width: 52px
+    }
+
+    .hrow .hb {
+        color: var(--mut);
+        font-size: .82rem
+    }
+
+    .hrow .hs {
+        margin-left: auto;
+        font-size: .78rem;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 99px;
+        white-space: nowrap
+    }
+
+    .hs.fin {
+        background: #e4f5e9;
+        color: #175a2d
+    }
+
+    .hs.draft {
+        background: #fff3c4;
+        color: #8a6a00
+    }
+
+    .hs.none {
+        background: #eef1ef;
+        color: #6b7772
+    }
+
+    .hrow .btn {
+        padding: 7px 12px;
+        border-radius: 10px;
+        font-size: .82rem
+    }
+
+    .hrow .btn.ghost {
+        visibility: hidden
+    }
+
+    .ttpage + .ttpage {
+        border-top: 1px dashed var(--line);
+        margin-top: 20px;
+        padding-top: 16px
+    }
+
     #modal {
         position: fixed;
         inset: 0;
@@ -870,9 +973,26 @@
             padding: 0
         }
 
-        #modal.ttm .mc > p {
+        #modal.ttm .mc > p,
+        #modal.ttm .ttpage > p {
             margin: 0 0 5px !important;
             font-size: 9pt
+        }
+
+        #modal.ttm .ttpage {
+            break-after: page;
+            page-break-after: always
+        }
+
+        #modal.ttm .ttpage + .ttpage {
+            border-top: 0;
+            margin-top: 0;
+            padding-top: 0
+        }
+
+        #modal.ttm .ttpage:last-child {
+            break-after: auto;
+            page-break-after: auto
         }
 
         #modal.ttm .wk {
@@ -977,6 +1097,17 @@
         </div>
         <div id="admin" class="hide">
             <div class="card adm">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <h2 style="margin:0">담임 반별 학생 보기</h2>
+                    <button class="btn" id="hReload" style="padding:7px 12px;font-size:.82rem">새로고침</button>
+                </div>
+                <label>담임 반</label>
+                <div class="hchips" id="hChips"></div>
+                <div class="hsum" id="hSum"></div>
+                <button class="btn p" id="hPrint" style="width:100%;margin-top:10px">선택 반 시간표 일괄 인쇄</button>
+                <div id="hList"></div>
+            </div>
+            <div class="card adm">
                 <h2 style="margin:0 0 4px">교사용</h2>
                 <label>학생 시간표 조회 (최종 제출분)</label>
                 <div class="g" style="grid-template-columns:1fr auto">
@@ -1061,7 +1192,10 @@
             busy = false,
             dirty = false,
             adminOn = false,
-            matches = [];
+            matches = [],
+            hStudents = [],
+            hLoading = false,
+            hFilter = '전체';
 
         /* ---------- 서버 API ---------- */
         async function api(action, payload) {
@@ -1464,6 +1598,7 @@
             $('mt').textContent = t;
             $('mc').innerHTML = h;
             $('modal').classList.toggle('ttm', h.includes('class="wk"'));
+            $('modal').classList.toggle('batch', h.includes('class="ttpage"'));
             $('modal').classList.remove('hide')
         }
         $('pv').onclick = () => modal('시간표 미리보기', tt(ids(), user.name, `독서 ${check().hrs}시간`));
@@ -1479,7 +1614,9 @@
             adminOn = on;
             $('admin').classList.toggle('hide', !on);
             $('app').classList.toggle('hide', on);
-            $('dock').classList.toggle('hide', on)
+            $('dock').classList.toggle('hide', on);
+            if (on && user && user.role === 'teacher')
+                loadHomeroom()
         }
         $('admBtn').onclick = () => toggleAdmin(!adminOn);
         $('aBack').onclick = () => toggleAdmin(false);
@@ -1589,6 +1726,80 @@
             a.click();
             toast('엑셀 라이브러리를 불러오지 못해 CSV로 저장했어요.')
         }
+
+        /* ---------- 담임 반별 학생 보기 ---------- */
+        const HOMEROOMS = ['6현승반', '6현주반', '7소민반', '7은혜반', '8소영반', '8승현반'];
+        function hFiltered() {
+            return hStudents.filter(s => hFilter === '전체' || s.homeroom === hFilter)
+        }
+        function hSub(s) {
+            return `${s.homeroom}${s.submittedAt ? ' · ' + s.submittedAt : ''}`
+        }
+        function renderHomeroom() {
+            const present = new Set(hStudents.map(s => s.homeroom));
+            if (hFilter !== '전체' && !present.has(hFilter))
+                hFilter = '전체';
+            const chips = ['전체'].concat(HOMEROOMS.filter(h => present.has(h)));
+            if (present.has('미분류'))
+                chips.push('미분류');
+            $('hChips').innerHTML = chips.map(h => {
+                const n = h === '전체' ? hStudents.length : hStudents.filter(s => s.homeroom === h).length;
+                return `<button class="hchip${hFilter === h ? ' on' : ''}" data-h="${esc(h)}">${esc(h)}<small>${n}</small></button>`
+            }).join('');
+            const list = hFiltered(),
+                fin = list.filter(s => s.status === '최종 접수').length,
+                draft = list.filter(s => s.status === '작성 중').length,
+                none = list.length - fin - draft;
+            $('hSum').innerHTML = `전체 <b>${list.length}</b>명 · 최종 접수 <b>${fin}</b> · 작성 중 <b>${draft}</b> · 미신청 <b>${none}</b>`;
+            $('hList').innerHTML = list.length ? list.map(s => {
+                const i = hStudents.indexOf(s), cls = s.status === '최종 접수' ? 'fin' : s.status === '작성 중' ? 'draft' : 'none';
+                return `<div class="hrow"><span class="hn">${esc(s.name)}</span><span class="hb">${esc(s.homeroom)}</span><span class="hs ${cls}">${esc(s.status)}</span>${s.status === '미신청' ? '<button class="btn ghost" tabindex="-1">보기</button>' : `<button class="btn" data-hs="${i}">보기</button>`}</div>`
+            }).join('') : '<p style="margin:10px 0 0;color:#62736d;font-size:.88rem">이 반에 학생이 없습니다.</p>';
+            $('hPrint').disabled = !fin;
+            $('hPrint').textContent = fin ? `선택 반 시간표 일괄 인쇄 (최종 접수 ${fin}명)` : '선택 반 시간표 일괄 인쇄'
+        }
+        async function loadHomeroom() {
+            if (hLoading)
+                return;
+            hLoading = true;
+            $('hReload').disabled = true;
+            if (!hStudents.length)
+                $('hList').innerHTML = '<p style="margin:10px 0 0;color:#62736d;font-size:.88rem">불러오는 중…</p>';
+            try {
+                const r = await api('homeroomStudents');
+                hStudents = r.students || [];
+                renderHomeroom()
+            } catch (e) {
+                $('hList').innerHTML = `<p style="margin:10px 0 0;color:#a3291f;font-size:.88rem">${esc(e.message)}</p>`;
+                $('hPrint').disabled = true
+            } finally {
+                hLoading = false;
+                $('hReload').disabled = false
+            }
+        }
+        $('hReload').onclick = loadHomeroom;
+        $('hChips').addEventListener('click', e => {
+            const b = e.target.closest('[data-h]');
+            if (b) {
+                hFilter = b.dataset.h;
+                renderHomeroom()
+            }
+        });
+        $('hList').addEventListener('click', e => {
+            const b = e.target.closest('[data-hs]');
+            if (!b)
+                return;
+            const s = hStudents[+b.dataset.hs];
+            if (s)
+                modal('학생 시간표', tt(s.offeringIds, s.name, hSub(s)))
+        });
+        $('hPrint').onclick = () => {
+            const list = hFiltered().filter(s => s.status === '최종 접수');
+            if (!list.length)
+                return toast('최종 접수한 학생이 없어요.', 1);
+            modal(`${hFilter} 시간표 일괄 인쇄 · ${list.length}명`, list.map(s => `<div class="ttpage">${tt(s.offeringIds, s.name, hSub(s))}</div>`).join(''));
+            setTimeout(print, 150)
+        };
 
         /* ---------- 로그인 / 부팅 ---------- */
         function showLogin(msg) {

@@ -255,9 +255,54 @@ function call(method, body, opts) {
     ok(!soyoungCls || (soyoungCls.courseLabel === '8소영승현반' && soyoungCls.room === '8소영승현반' && soyoungCls.capacity === 20), '출석부 8소영승현반 이름·교실·정원', soyoungCls && soyoungCls.courseLabel + ' / ' + soyoungCls.room + ' / ' + soyoungCls.capacity);
   }
 
+  console.log('\n[5-2] 담임 반별 학생 보기 (homeroomStudents)');
+  const hs = await call('POST', { action: 'homeroomStudents' });
+  ok(hs.status === 200 && hs.body.ok, 'homeroomStudents 성공', 'status ' + hs.status);
+  if (hs.body.ok) {
+    const list = hs.body.data.students || [];
+    const counts = {};
+    list.forEach((s) => {
+      if (s.homeroom !== '미분류') counts[s.homeroom] = (counts[s.homeroom] || 0) + 1;
+    });
+    ok(
+      counts['6현승반'] === 11 && counts['6현주반'] === 11 && counts['7소민반'] === 15 && counts['7은혜반'] === 14 && counts['8소영반'] === 15 && counts['8승현반'] === 14,
+      '반별 명단 인원(11·11·15·14·15·14 = 80명)',
+      JSON.stringify(counts)
+    );
+    ok(!list.some((s) => /^9/.test(String(s.homeroom))), '9학년 반 없음');
+    ok(list.every((s) => ['최종 접수', '작성 중', '미신청'].includes(s.status)), '상태 값이 최종 접수/작성 중/미신청 중 하나');
+    const allowedKeys = ['name', 'grade', 'homeroom', 'teacher', 'status', 'submittedAt', 'email', 'offeringIds'];
+    ok(list.every((s) => Object.keys(s).every((k) => allowedKeys.includes(k))), '응답에 이름·반·상태 외 개인정보 필드 없음');
+    const applied = list.filter((s) => s.status !== '미신청');
+    ok(
+      applied.length >= 1 && applied.every((s) => s.email && Array.isArray(s.offeringIds)),
+      '신청한 학생은 이메일·수업 ID 포함',
+      applied.length + '명 신청'
+    );
+    ok(
+      list.filter((s) => s.status === '최종 접수').every((s) => !!s.submittedAt),
+      '최종 접수 학생은 제출 시각 포함',
+      list.filter((s) => s.status === '최종 접수' && s.submittedAt).length + '명'
+    );
+    console.log(
+      '     전체',
+      list.length,
+      '명 / 최종 접수',
+      list.filter((s) => s.status === '최종 접수').length,
+      '/ 작성 중',
+      list.filter((s) => s.status === '작성 중').length,
+      '/ 미신청',
+      list.filter((s) => s.status === '미신청').length,
+      '/ 미분류',
+      list.filter((s) => s.homeroom === '미분류').length
+    );
+  }
+
   fakeUser = { id: 'y', email: 'student@miraldure.com', user_metadata: { full_name: '학생' } };
   const studentDenied = await call('POST', { action: 'attendance', date: '2027-01-26', period: 1 });
   ok(studentDenied.status === 403, '학생 계정 출석부 → 403', studentDenied.status + ' ' + studentDenied.body.error);
+  const hsDenied = await call('POST', { action: 'homeroomStudents' });
+  ok(hsDenied.status === 403, '학생 계정 담임 반별 명단 → 403', hsDenied.status + ' ' + hsDenied.body.error);
   fakeUser = TEACHER;
 
   console.log('\n[6] 독서 13시간 = 책읽기 + 성경읽기 + 시읽기');
