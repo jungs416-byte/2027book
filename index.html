@@ -83,6 +83,20 @@
         letter-spacing:-.03em
     }
 
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        cursor: pointer;
+        border-radius: 12px;
+        -webkit-tap-highlight-color: transparent
+    }
+
+    .brand:hover h1, .brand:focus-visible h1 {
+        text-decoration: underline;
+        text-underline-offset: 3px
+    }
+
     .hw p {
         margin: 2px 0 0;
         font-size: .82rem;
@@ -1081,10 +1095,12 @@
 <body>
     <header>
         <div class="hw">
-            <img class="logo" alt="" src="https://data.dimode.co.kr/UserData/miraldure/files/17/171/c3ViMDEwNF9pbWcwMS5wbmdkaW1vZGVfOTAzMjIxN19lbmMc.png">
-            <div>
-                <h1>집중배움 수강신청</h1>
-                <p>밀알두레학교 · 2027 겨울</p>
+            <div class="brand" id="homeBtn" role="button" tabindex="0" aria-label="수강신청 첫 화면으로">
+                <img class="logo" alt="" src="https://data.dimode.co.kr/UserData/miraldure/files/17/171/c3ViMDEwNF9pbWcwMS5wbmdkaW1vZGVfOTAzMjIxN19lbmMc.png">
+                <div>
+                    <h1>집중배움 수강신청</h1>
+                    <p>밀알두레학교 · 2027 겨울</p>
+                </div>
             </div>
             <div class="me hide" id="me">
                 <b id="meName"></b>
@@ -1652,6 +1668,25 @@
         }
         $('admBtn').onclick = () => toggleAdmin(!adminOn);
         $('aBack').onclick = () => toggleAdmin(false);
+        function goHome() {
+            if (!user)
+                return;
+            if (adminOn)
+                toggleAdmin(false);
+            cur = 0;
+            render();
+            scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            })
+        }
+        $('homeBtn').onclick = goHome;
+        $('homeBtn').onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                goHome()
+            }
+        };
         $('aDate').innerHTML = ['2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28', '2027-01-29', '2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05'].map(d => `<option value="${d}">${md(d)}</option>`).join('');
         $('aPer').innerHTML = [1, 2, 3, 4, 5, 6].map(p => `<option value="${p}">${p}교시</option>`).join('');
         $('aFind').onclick = async () => {
