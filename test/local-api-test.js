@@ -151,9 +151,29 @@ function call(method, body, opts) {
     const readingKeys14 = ['room_hyunju', 'room_somin', 'room_eunhye', 'bible_yunju', 'bible_gwang'];
     const cap14 = d.offerings.filter((o) => readingKeys14.includes(o.course_key));
     ok(
-      cap14.length === 105 && cap14.every((o) => o.capacity === 14 && d.seatInfo[o.id] && d.seatInfo[o.id].remaining === 14),
-      '나머지 책읽기·성경읽기·시읽기 105개 정원 14',
+      cap14.length === 105 &&
+        cap14.every(
+          (o) =>
+            o.capacity === 14 &&
+            d.seatInfo[o.id] &&
+            d.seatInfo[o.id].capacity === 14 &&
+            d.seatInfo[o.id].remaining === Math.max(14 - d.seatInfo[o.id].current_count, 0)
+        ),
+      '나머지 책읽기·성경읽기·시읽기 105개 정원 14 (남은 자리 = 14 − 신청 인원)',
       cap14.length + '개 / ' + [...new Set(cap14.map((o) => o.capacity))].join(',')
+    );
+    const manes = d.offerings.filter((o) => o.kind === 'mane');
+    ok(
+      manes.length === 9 &&
+        manes.every(
+          (o) =>
+            o.capacity === 20 &&
+            d.seatInfo[o.id] &&
+            d.seatInfo[o.id].capacity === 20 &&
+            d.seatInfo[o.id].remaining === Math.max(20 - d.seatInfo[o.id].current_count, 0)
+        ),
+      '마리오네뜨(마네) 9개 정원 20 (남은 자리 = 20 − 신청 인원)',
+      manes.length + '개 / ' + [...new Set(manes.map((o) => o.capacity))].join(',') + ' / 남은 자리 ' + manes.map((o) => d.seatInfo[o.id] && d.seatInfo[o.id].remaining).join(',')
     );
     const sample = d.offerings.find((o) => o.kind === 'elective');
     ok(sample && sample.capacity === 16, '선택수업 정원 16 매핑', sample && String(sample.capacity));
@@ -397,50 +417,70 @@ function call(method, body, opts) {
   fakeUser = TEACHER;
 
   console.log('\n[10] 선택수업 정원 16명·마감 차단');
-  const capTarget = '2027-01-26|5|elective|acting';
-  const capOffer = off.find((o) => o.id === capTarget);
-  ok(capOffer && capOffer.capacity === 16, '대상 선택수업 정원 16', capOffer && String(capOffer.capacity));
+  // 2026-12-23부터 학생 신청이 실제로 들어오고 있어, 이미 정원이 찬 선택수업이 있으면
+  // 임시 신청 행을 넣지 않고 그 수업으로 마감 상태를 확인한다.
+  const capSeats = await call('POST', { action: 'seats' });
+  const capSeatInfo = (capSeats.body.ok && capSeats.body.data.seatInfo) || {};
+  const realFull = off.find(
+    (o) => o.kind === 'elective' && o.capacity === 16 && capSeatInfo[o.id] && capSeatInfo[o.id].remaining === 0
+  );
+  const injected = !realFull;
+  const capOffer = realFull || off.find((o) => o.id === '2027-01-26|5|elective|acting');
+  ok(capOffer && capOffer.capacity === 16, '대상 선택수업 정원 16', capOffer && capOffer.id + ' ' + capOffer.capacity);
   try {
-    await sbDeleteRegistrationsLike('cap-check-');
-    const fill = [];
-    for (let i = 1; i <= 16; i++) {
-      fill.push({
-        email: 'cap-check-' + String(i).padStart(2, '0') + '@miraldure.com',
-        name: '정원점검' + i,
-        role: 'student',
-        class_ids: [capTarget],
-        status: '최종 접수',
-        submitted_at: new Date().toISOString()
-      });
+    if (injected) {
+      await sbDeleteRegistrationsLike('cap-check-');
+      const fill = [];
+      for (let i = 1; i <= 16; i++) {
+        fill.push({
+          email: 'cap-check-' + String(i).padStart(2, '0') + '@miraldure.com',
+          name: '정원점검' + i,
+          role: 'student',
+          class_ids: [capOffer.id],
+          status: '최종 접수',
+          submitted_at: new Date().toISOString()
+        });
+      }
+      const ins = await sbInsertRegistrations(fill);
+      ok(ins < 300, '임시 최종 접수 16건 입력(정원 채움)', 'status ' + ins);
+    } else {
+      console.log('     이미 정원이 찬 선택수업으로 확인(임시 행 입력 없음):', capOffer.id);
     }
-    const ins = await sbInsertRegistrations(fill);
-    ok(ins < 300, '임시 최종 접수 16건 입력(정원 채움)', 'status ' + ins);
 
     const seatsFull = await call('POST', { action: 'seats' });
-    const sf = seatsFull.body.ok && seatsFull.body.data.seatInfo[capTarget];
+    const sf = seatsFull.body.ok && seatsFull.body.data.seatInfo[capOffer.id];
     ok(sf && sf.capacity === 16 && sf.current_count >= 16 && sf.remaining === 0, '정원이 차면 seatInfo remaining 0', JSON.stringify(sf));
 
     fakeUser = { id: 'cap-check', email: TEST_EMAIL, user_metadata: { full_name: '정원점검' } };
-    const fullSchedule = thirteen.concat(
-      pick([
-        ['2027-01-25', 5, 'sentence'],
-        ['2027-01-26', 5, 'acting'],
-        ['2027-01-27', 5, 'bookcover'],
-        ['2027-02-01', 4, 'yunju_tbd'],
-        ['2027-02-02', 5, 'seungjae_tbd']
-      ])
+    const electiveDates = [
+      ['2027-01-25', 5],
+      ['2027-01-26', 5],
+      ['2027-01-27', 5],
+      ['2027-02-01', 4],
+      ['2027-02-02', 5]
+    ];
+    const otherDates = electiveDates.filter((d) => d[0] !== capOffer.date);
+    const otherKeys = ['sentence', 'bookcover', 'acting', 'yunju_tbd', 'seungjae_tbd']
+      .filter((k) => k !== capOffer.course_key)
+      .slice(0, 4);
+    const fullElectives = [[capOffer.date, capOffer.period, capOffer.course_key]].concat(
+      otherDates.map((d, i) => [d[0], d[1], otherKeys[i]])
     );
+    const fullSchedule = thirteen.concat(pick(fullElectives));
     ok(missing(fullSchedule) === 0, '마감 테스트용 전체 시간표 ID 확보', missing(fullSchedule) + '건 누락');
     const blocked = await call('POST', { action: 'save', offeringIds: fullSchedule, isFinal: true });
+    const blockedError = String(blocked.body.error || '');
     ok(
       blocked.status === 409 &&
         blocked.body.code === 'CAPACITY' &&
-        /정원이 마감되었습니다/.test(blocked.body.error || '') &&
-        /연기낭독/.test(blocked.body.error || ''),
+        /정원이 마감되었습니다/.test(blockedError) &&
+        blockedError.includes(capOffer.course_label),
       '선택수업 정원 초과 최종 제출 → 409 CAPACITY',
-      blocked.status + ' ' + blocked.body.code + ' ' + blocked.body.error
+      blocked.status + ' ' + blocked.body.code + ' ' + blockedError
     );
   } finally {
+    // 예상과 달리 저장까지 성공한 경우에도 임시 점검 계정 행은 남기지 않는다.
+    await sbDeleteRegistrations(TEST_EMAIL);
     const del = await sbDeleteRegistrationsLike('cap-check-');
     const left = await sbCountRegistrationsLike('cap-check-');
     ok(del < 300 && left === 0, '정원점검 임시 행 삭제', 'delete ' + del + ', 남은 행 ' + left);
